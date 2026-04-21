@@ -18,6 +18,10 @@ A platform where users can post items, browse listings, and manage sales.
 - Inquiry Service
 - User Service
 
+## Auth
+
+- Keycloak integration notes: `docs/KEYCLOAK.md`
+
 ## Planned Later
 
 - Kafka-based eventing
