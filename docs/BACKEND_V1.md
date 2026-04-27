@@ -5,7 +5,8 @@
   - Kotlin + Spring Boot
   - Python + FastAPI
   - Golang
-- IDP: Keycloak/Zitadel/Auth0s
+- IDP: Keycloak / ZITADEL / Auth0
+  - Notes: `docs/KEYCLOAK.md`, `docs/ZITADEL.md`
 - Database: SQLite
 
 ## Constraints

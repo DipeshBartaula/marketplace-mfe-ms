@@ -21,6 +21,7 @@ A platform where users can post items, browse listings, and manage sales.
 ## Auth
 
 - Keycloak integration notes: `docs/KEYCLOAK.md`
+- ZITADEL integration notes: `docs/ZITADEL.md`
 
 ## Planned Later
 

@@ -1,6 +1,6 @@
 # Keycloak Auth Notes (MVP)
 
-This repo uses **Keycloak** as the central Identity Provider (OIDC/OAuth2).
+This repo can use **Keycloak** as the central Identity Provider (OIDC/OAuth2). (Alternative: `docs/ZITADEL.md`.)
 
 ## Incoming Requests (Gateway → Microservices)
 
@@ -29,4 +29,3 @@ Simplest approach: OAuth2 **Client Credentials** per service.
 
 - Userinfo: `/<keycloak>/realms/<realm>/protocol/openid-connect/userinfo`
 - Introspection: `/<keycloak>/realms/<realm>/protocol/openid-connect/token/introspect`
-
