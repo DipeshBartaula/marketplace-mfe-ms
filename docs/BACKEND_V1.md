@@ -9,6 +9,9 @@
   - Notes: `docs/KEYCLOAK.md`, `docs/ZITADEL.md`
 - Database: SQLite
 
+## Services (starting point)
+- User Service (ZITADEL + SQLite + DDD): `docs/USER_SERVICE.md`
+
 ## Constraints
 - No Docker
 - No Nginx

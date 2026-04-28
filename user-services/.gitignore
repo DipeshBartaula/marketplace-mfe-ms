@@ -1,0 +1,14 @@
+.gocache
+.gomodcache
+.idea
+.vscode
+data/
+docs/
+scripts/
+tests/
+vendor/
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local

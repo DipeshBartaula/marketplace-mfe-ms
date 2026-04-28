@@ -1,0 +1,123 @@
+openapi: 3.0.3
+info:
+  title: User Service API
+  version: v1
+servers:
+  - url: http://localhost:8081
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /v1/me:
+    get:
+      summary: Get current user details (via ZITADEL UserInfo)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          $ref: "#/components/responses/ZitadelError"
+  /v1/users/{user_id}:
+    get:
+      summary: Admin: Get any user details (via ZITADEL User v2 API)
+      description: Requires `scope` to contain `ADMIN_SCOPE` (default `user-service:admin`) and requires service-account credentials.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          description: Admin not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                adminNotConfigured:
+                  value: { "error": "admin_not_configured" }
+        "502":
+          $ref: "#/components/responses/ZitadelError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    User:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        preferredUsername: { type: string }
+        name: { type: string }
+        givenName: { type: string }
+        familyName: { type: string }
+        nickname: { type: string }
+        email: { type: string }
+        emailVerified: { type: boolean }
+        phoneNumber: { type: string }
+        phoneNumberVerified: { type: boolean }
+        avatarUrl: { type: string }
+        updatedAt:
+          type: string
+          format: date-time
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ZitadelError:
+      description: ZITADEL upstream error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
