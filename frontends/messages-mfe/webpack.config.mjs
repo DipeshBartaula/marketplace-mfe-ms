@@ -1,0 +1,85 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import HtmlWebpackPlugin from 'html-webpack-plugin'
+import CopyWebpackPlugin from 'copy-webpack-plugin'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
+
+export default {
+  entry: path.resolve(__dirname, 'src/main.ts'),
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: 'assets/[name].[contenthash:8].js',
+    chunkFilename: 'assets/[name].[contenthash:8].js',
+    publicPath: '/',
+    clean: true,
+  },
+  resolve: {
+    extensions: ['.ts', '.js', '.svelte', '.json'],
+    conditionNames: ['svelte', 'browser', 'import', 'module', 'default'],
+    mainFields: ['svelte', 'browser', 'module', 'main'],
+  },
+  module: {
+    rules: [
+      {
+        test: /\.svelte$/,
+        use: {
+          loader: 'svelte-loader',
+          options: {
+            compilerOptions: {
+              runes: true,
+              dev: process.env.NODE_ENV !== 'production',
+            },
+          },
+        },
+      },
+      {
+        test: /\.ts$/,
+        exclude: /node_modules/,
+        use: {
+          loader: 'ts-loader',
+          options: {
+            transpileOnly: true,
+            appendTsSuffixTo: [/\.svelte$/],
+          },
+        },
+      },
+      {
+        test: /\.css$/,
+        use: ['style-loader', 'css-loader', 'postcss-loader'],
+      },
+      {
+        test: /\.(png|jpe?g|gif|svg|ico|webp)$/i,
+        type: 'asset/resource',
+        generator: {
+          filename: 'assets/[name][hash][ext][query]',
+        },
+      },
+    ],
+  },
+  plugins: [
+    new HtmlWebpackPlugin({
+      template: path.resolve(__dirname, 'index.html'),
+    }),
+    new CopyWebpackPlugin({
+      patterns: [{ from: path.resolve(__dirname, 'public'), to: '.' }],
+    }),
+  ],
+  devServer: {
+    host: 'localhost',
+    port: 7005,
+    historyApiFallback: true,
+    hot: true,
+    open: false,
+    static: {
+      directory: path.resolve(__dirname, 'public'),
+      watch: false,
+    },
+  },
+  watchOptions: {
+    poll: 1000,
+    ignored: /node_modules/,
+  },
+  devtool: 'source-map',
+}
