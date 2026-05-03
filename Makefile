@@ -1,0 +1,53 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+.PHONY: help check-env dev-profile dev-bff dev-backends test-profile test-bff test-backends
+
+help:
+	@echo "Available targets:"
+	@echo "  make dev-profile    Run profile-service (loads backends/profile-service/.env)"
+	@echo "  make dev-bff        Run bff (loads backends/bff/.env)"
+	@echo "  make dev-backends   Run profile-service and bff together"
+	@echo "  make test-profile   Run profile-service tests"
+	@echo "  make test-bff       Run bff tests"
+	@echo "  make test-backends  Run all backend tests"
+
+check-env:
+	@test -f backends/profile-service/.env || (echo "Missing backends/profile-service/.env (copy from .env.example)" && exit 1)
+	@test -f backends/bff/.env || (echo "Missing backends/bff/.env (copy from .env.example)" && exit 1)
+
+dev-profile:
+	@cd backends/profile-service; \
+	set -a; source .env; set +a; \
+	go run ./cmd/server
+
+dev-bff:
+	@cd backends/bff; \
+	set -a; source .env; set +a; \
+	go run ./cmd/server
+
+dev-backends: check-env
+	@set -euo pipefail; \
+	profile_pid=""; \
+	bff_pid=""; \
+	cleanup() { \
+		if [[ -n "$$profile_pid" ]]; then kill "$$profile_pid" 2>/dev/null || true; fi; \
+		if [[ -n "$$bff_pid" ]]; then kill "$$bff_pid" 2>/dev/null || true; fi; \
+	}; \
+	trap cleanup INT TERM EXIT; \
+	( cd backends/profile-service; set -a; source .env; set +a; go run ./cmd/server ) & profile_pid=$$!; \
+	sleep 1; \
+	( cd backends/bff; set -a; source .env; set +a; go run ./cmd/server ) & bff_pid=$$!; \
+	echo "profile-service pid=$$profile_pid"; \
+	echo "bff pid=$$bff_pid"; \
+	wait "$$profile_pid" "$$bff_pid"
+
+test-profile:
+	@cd backends/profile-service; \
+	go test ./...
+
+test-bff:
+	@cd backends/bff; \
+	go test ./...
+
+test-backends: test-profile test-bff
