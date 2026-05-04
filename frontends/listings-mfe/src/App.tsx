@@ -14,10 +14,10 @@ function App() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button>
+          <Button variant="outline" size="lg">
             Get started <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
-          <Button variant="secondary" size="lg">
+          <Button variant="outline" size="lg">
             Explore listings
           </Button>
         </div>
