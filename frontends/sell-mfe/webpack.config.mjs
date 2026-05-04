@@ -38,7 +38,18 @@ export default {
         exclude: /node_modules/,
         use: [{ loader: 'ts-loader', options: { appendTsSuffixTo: [/\.vue$/], transpileOnly: true } }],
       },
-      { test: /\.css$/, use: ['style-loader', 'css-loader'] },
+      {
+        test: /\.css$/,
+        oneOf: [
+          {
+            resourceQuery: /\?vue/,
+            use: ['style-loader', 'css-loader', 'postcss-loader'],
+          },
+          {
+            use: ['style-loader', 'css-loader', 'postcss-loader'],
+          },
+        ],
+      },
       {
         test: /\.(png|jpe?g|gif|svg|ico|webp)$/i,
         type: 'asset/resource',
