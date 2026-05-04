@@ -1,11 +1,37 @@
 import path from 'node:path'
+import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import webpack from 'webpack'
 import HtmlWebpackPlugin from 'html-webpack-plugin'
 import CopyWebpackPlugin from 'copy-webpack-plugin'
 import { VueLoaderPlugin } from 'vue-loader'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const dotEnvPath = path.resolve(__dirname, '.env')
+const dotEnvValues = fs.existsSync(dotEnvPath)
+  ? Object.fromEntries(
+      fs
+        .readFileSync(dotEnvPath, 'utf8')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith('#') && line.includes('='))
+        .map((line) => {
+          const index = line.indexOf('=')
+          const key = line.slice(0, index).trim()
+          const value = line.slice(index + 1).trim().replace(/^['"]|['"]$/g, '')
+          return [key, value]
+        }),
+    )
+  : {}
+const env = { ...dotEnvValues, ...process.env }
+const appConfig = {
+  OIDC_AUTHORITY: env.OIDC_AUTHORITY ?? '',
+  OIDC_CLIENT_ID: env.OIDC_CLIENT_ID ?? '',
+  OIDC_REDIRECT_URI: env.OIDC_REDIRECT_URI ?? 'http://localhost:7000/auth/callback',
+  OIDC_POST_LOGOUT_REDIRECT_URI: env.OIDC_POST_LOGOUT_REDIRECT_URI ?? 'http://localhost:7000/',
+  OIDC_SCOPE: env.OIDC_SCOPE ?? 'openid profile email',
+}
 
 export default {
   entry: path.resolve(__dirname, 'src/main.ts'),
@@ -56,6 +82,9 @@ export default {
     ],
   },
   plugins: [
+    new webpack.DefinePlugin({
+      __APP_CONFIG__: JSON.stringify(appConfig),
+    }),
     new VueLoaderPlugin(),
     new HtmlWebpackPlugin({
       template: path.resolve(__dirname, 'index.html'),
