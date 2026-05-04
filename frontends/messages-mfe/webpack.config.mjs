@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import HtmlWebpackPlugin from 'html-webpack-plugin'
 import CopyWebpackPlugin from 'copy-webpack-plugin'
+import svelteConfig from './svelte.config.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -16,6 +17,9 @@ export default {
     clean: true,
   },
   resolve: {
+    alias: {
+      $lib: path.resolve(__dirname, 'src/lib'),
+    },
     extensions: ['.ts', '.js', '.svelte', '.json'],
     conditionNames: ['svelte', 'browser', 'import', 'module', 'default'],
     mainFields: ['svelte', 'browser', 'module', 'main'],
@@ -27,6 +31,7 @@ export default {
         use: {
           loader: 'svelte-loader',
           options: {
+            preprocess: svelteConfig.preprocess,
             compilerOptions: {
               runes: true,
               dev: process.env.NODE_ENV !== 'production',
