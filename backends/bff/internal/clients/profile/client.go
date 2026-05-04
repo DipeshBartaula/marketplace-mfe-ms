@@ -1,16 +1,13 @@
 package profile
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
 	"strings"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/auth"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/transport/httpx"
 )
 
 type Me struct {
@@ -53,60 +50,37 @@ func NewHTTPClient(baseURL string, client *http.Client) *HTTPClient {
 }
 
 func (c *HTTPClient) GetMe(ctx context.Context, claims auth.Claims) (Me, error) {
-	endpoint, err := url.JoinPath(c.baseURL, "me")
+	endpoint, err := httpx.JoinPath(c.baseURL, "me")
 	if err != nil {
-		return Me{}, fmt.Errorf("build endpoint: %w", err)
+		return Me{}, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	req, err := httpx.NewJSONRequest(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return Me{}, fmt.Errorf("build request: %w", err)
+		return Me{}, err
 	}
-	req.Header.Set("Authorization", "Bearer "+claims.RawToken)
+	httpx.SetBearerToken(req, claims.RawToken)
 
 	return c.doMeRequest(req)
 }
 
 func (c *HTTPClient) UpdateMe(ctx context.Context, claims auth.Claims, update UpdateMeRequest) (Me, error) {
-	endpoint, err := url.JoinPath(c.baseURL, "me")
+	endpoint, err := httpx.JoinPath(c.baseURL, "me")
 	if err != nil {
-		return Me{}, fmt.Errorf("build endpoint: %w", err)
+		return Me{}, err
 	}
 
-	body, err := json.Marshal(update)
+	req, err := httpx.NewJSONRequest(ctx, http.MethodPatch, endpoint, update)
 	if err != nil {
-		return Me{}, fmt.Errorf("encode request body: %w", err)
+		return Me{}, err
 	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return Me{}, fmt.Errorf("build request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+claims.RawToken)
-	req.Header.Set("Content-Type", "application/json")
+	httpx.SetBearerToken(req, claims.RawToken)
 
 	return c.doMeRequest(req)
 }
 
 func (c *HTTPClient) doMeRequest(req *http.Request) (Me, error) {
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return Me{}, fmt.Errorf("request failed: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return Me{}, fmt.Errorf("read response body: %w", err)
-	}
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return Me{}, &APIError{StatusCode: resp.StatusCode, Message: strings.TrimSpace(string(body))}
-	}
-
-	var me Me
-	if err := json.Unmarshal(body, &me); err != nil {
-		return Me{}, fmt.Errorf("decode response body: %w", err)
-	}
-	return me, nil
+	return httpx.DoJSON[Me](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
 }
