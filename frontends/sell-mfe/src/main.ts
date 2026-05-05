@@ -1,4 +1,5 @@
 import './public-path'
+import '@/styles/globals.css'
 
 import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
