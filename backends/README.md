@@ -1,0 +1,163 @@
+# Backends Run Guide
+
+This repo currently has two backend services:
+
+- `profile-service` (domain service) on `http://localhost:8081`
+- `bff` (gateway/BFF) on `http://localhost:8080`
+
+`bff` depends on `profile-service`, so start `profile-service` first.
+
+## Prerequisites
+
+- Go `1.26+`
+- ZITADEL issuer URL and audience values
+- Login/token setup guide: [`docs/ZITADEL-LOGIN.md`]
+
+## 1) Create local env files
+
+Create local `.env` files from templates:
+
+```bash
+cp backends/profile-service/.env.example backends/profile-service/.env
+cp backends/bff/.env.example backends/bff/.env
+```
+
+Update values in both files:
+
+- `OIDC_ISSUER_URL`
+- `OIDC_AUDIENCE`
+
+Also set in `backends/bff/.env`:
+
+- `PROFILE_SERVICE_BASE_URL=http://localhost:8081`
+
+Note: for quick local testing with forwarded user tokens, set the same `OIDC_AUDIENCE` in both services.
+
+## 2) Quick start (Makefile, zsh/bash)
+
+From repo root:
+
+```bash
+make dev-backends
+```
+
+Individual services:
+
+```bash
+make dev-profile
+make dev-bff
+```
+
+## 3) Run services manually (zsh/bash)
+
+Terminal 1:
+
+```bash
+cd backends/profile-service
+set -a; source .env; set +a
+go run ./cmd/server
+```
+
+Terminal 2:
+
+```bash
+cd backends/bff
+set -a; source .env; set +a
+go run ./cmd/server
+```
+
+## 4) Run services (fish)
+
+Terminal 1:
+
+```fish
+cd backends/profile-service
+set -x PORT 8081
+set -x OIDC_ISSUER_URL https://<your-zitadel-domain>
+set -x OIDC_AUDIENCE profile-api
+go run ./cmd/server
+```
+
+Terminal 2:
+
+```fish
+cd backends/bff
+set -x PORT 8080
+set -x OIDC_ISSUER_URL https://<your-zitadel-domain>
+set -x OIDC_AUDIENCE bff-api
+set -x PROFILE_SERVICE_BASE_URL http://localhost:8081
+set -x HTTP_CLIENT_TIMEOUT 5s
+go run ./cmd/server
+```
+
+## 5) Run services (Windows PowerShell)
+
+Terminal 1:
+
+```powershell
+cd backends/profile-service
+$env:PORT="8081"
+$env:OIDC_ISSUER_URL="https://<your-zitadel-domain>"
+$env:OIDC_AUDIENCE="profile-api"
+go run ./cmd/server
+```
+
+Terminal 2:
+
+```powershell
+cd backends/bff
+$env:PORT="8080"
+$env:OIDC_ISSUER_URL="https://<your-zitadel-domain>"
+$env:OIDC_AUDIENCE="bff-api"
+$env:PROFILE_SERVICE_BASE_URL="http://localhost:8081"
+$env:HTTP_CLIENT_TIMEOUT="5s"
+go run ./cmd/server
+```
+
+## 6) Run services (Windows CMD)
+
+Terminal 1:
+
+```bat
+cd backends\profile-service
+set PORT=8081
+set OIDC_ISSUER_URL=https://<your-zitadel-domain>
+set OIDC_AUDIENCE=profile-api
+go run ./cmd/server
+```
+
+Terminal 2:
+
+```bat
+cd backends\bff
+set PORT=8080
+set OIDC_ISSUER_URL=https://<your-zitadel-domain>
+set OIDC_AUDIENCE=bff-api
+set PROFILE_SERVICE_BASE_URL=http://localhost:8081
+set HTTP_CLIENT_TIMEOUT=5s
+go run ./cmd/server
+```
+
+## 7) Verify services
+
+Check public endpoints:
+
+```bash
+curl http://localhost:8081/healthz
+curl http://localhost:8080/healthz
+```
+
+`/api/v1/account/me` on BFF requires a valid bearer token.
+
+## 8) Run tests
+
+```bash
+cd backends/profile-service && go test ./...
+cd backends/bff && go test ./...
+```
+
+Or from repo root:
+
+```bash
+make test-backends
+```
