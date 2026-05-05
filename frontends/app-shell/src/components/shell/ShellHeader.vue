@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Moon, Sun } from 'lucide-vue-next'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,27 +10,57 @@ import { useTheme } from '@/composables/useTheme'
 
 const auth = useAuth()
 const theme = useTheme()
+const router = useRouter()
 const isDarkTheme = computed(() => theme.isDark.value)
+const isProfileMenuOpen = ref(false)
+const profileMenuRoot = ref<HTMLElement | null>(null)
 
 onMounted(() => {
   void auth.initialize()
   theme.initializeThemeMode()
+  document.addEventListener('click', handleOutsideProfileMenuClick)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleOutsideProfileMenuClick)
 })
 
 const authButtonText = computed(() => {
   if (!auth.isConfigured) return 'Auth Setup'
   if (auth.state.isLoading) return 'Loading...'
-  return auth.state.isAuthenticated ? 'Logout' : 'Login'
+  return auth.state.isAuthenticated ? auth.displayName.value : 'Login'
+})
+
+const profileEmail = computed(() => {
+  const maybeEmail = auth.state.user?.profile.email
+  return typeof maybeEmail === 'string' && maybeEmail.length > 0 ? maybeEmail : 'No email available'
 })
 
 async function onAuthClick() {
   if (!auth.isConfigured || auth.state.isLoading) return
 
   if (auth.state.isAuthenticated) {
-    await auth.logout()
+    isProfileMenuOpen.value = !isProfileMenuOpen.value
     return
   }
   await auth.login()
+}
+
+function handleOutsideProfileMenuClick(event: MouseEvent) {
+  if (!isProfileMenuOpen.value) return
+  const target = event.target as Node | null
+  if (target && profileMenuRoot.value?.contains(target)) return
+  isProfileMenuOpen.value = false
+}
+
+async function goToAccount() {
+  isProfileMenuOpen.value = false
+  await router.push('/account')
+}
+
+async function onLogoutClick() {
+  isProfileMenuOpen.value = false
+  await auth.logout()
 }
 
 function toggleThemeMode() {
@@ -68,19 +98,33 @@ function toggleThemeMode() {
         <Moon v-else class="size-4" />
       </Button>
 
-      <Button
-        variant="outline"
-        class="h-10 gap-2 bg-card text-card-foreground"
-        :disabled="!auth.isConfigured || auth.state.isLoading"
-        @click="onAuthClick"
-      >
-        <Avatar v-if="auth.state.isAuthenticated" class="size-6">
-          <AvatarFallback class="text-xs font-semibold text-muted-foreground">
-            {{ auth.initials }}
-          </AvatarFallback>
-        </Avatar>
-        <span :class="auth.state.isAuthenticated ? 'hidden sm:inline' : ''">{{ authButtonText }}</span>
-      </Button>
+      <div ref="profileMenuRoot" class="relative">
+        <Button
+          variant="outline"
+          class="h-10 gap-2 bg-card text-card-foreground"
+          :disabled="!auth.isConfigured || auth.state.isLoading"
+          @click="onAuthClick"
+        >
+          <Avatar v-if="auth.state.isAuthenticated" class="size-6">
+            <AvatarFallback class="text-xs font-semibold text-muted-foreground">
+              {{ auth.initials }}
+            </AvatarFallback>
+          </Avatar>
+          <span :class="auth.state.isAuthenticated ? 'max-w-36 truncate' : ''">{{ authButtonText }}</span>
+        </Button>
+
+        <div
+          v-if="auth.state.isAuthenticated && isProfileMenuOpen"
+          class="absolute right-0 z-50 mt-2 w-72 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
+        >
+          <p class="text-sm font-medium text-foreground">{{ auth.displayName }}</p>
+          <p class="mt-1 truncate text-xs text-muted-foreground">{{ profileEmail }}</p>
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <Button size="sm" class="flex-1" @click="goToAccount">Account</Button>
+            <Button size="sm" variant="outline" @click="onLogoutClick">Logout</Button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 </template>

@@ -25,7 +25,7 @@ function registerApps() {
     },
     {
       name: 'account-mfe',
-      entry: 'http://localhost:7003',
+      entry: 'http://localhost:7004',
       container: '#subapp-viewport',
       activeRule: '/account',
       props: {

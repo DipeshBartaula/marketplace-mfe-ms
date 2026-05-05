@@ -51,3 +51,18 @@ export async function completeLoginRedirect() {
 export async function logoutWithRedirect() {
   await getManager().signoutRedirect()
 }
+
+export async function fetchUserInfo(accessToken: string) {
+  const userInfoUrl = `${authority}/oidc/v1/userinfo`
+  const response = await fetch(userInfoUrl, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch userinfo (${response.status})`)
+  }
+
+  return (await response.json()) as Record<string, unknown>
+}
