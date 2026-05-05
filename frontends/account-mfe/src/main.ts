@@ -1,3 +1,4 @@
+import "./styles/main.css"
 import './public-path'
 
 import { createApp } from 'vue'
@@ -26,7 +27,7 @@ if (!(window as any).__POWERED_BY_QIANKUN__) {
   render()
 }
 
-export async function bootstrap() {}
+export async function bootstrap() { }
 
 export async function mount(props: QiankunProps) {
   render(props)
