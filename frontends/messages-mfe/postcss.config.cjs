@@ -1,3 +1,6 @@
 module.exports = {
-  plugins: [require('postcss-nesting')],
+  plugins: [
+    require('@tailwindcss/postcss'),
+    require('postcss-nesting')
+  ],
 }
