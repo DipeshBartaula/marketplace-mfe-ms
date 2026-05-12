@@ -1,7 +1,9 @@
 import { ArrowRight } from 'lucide-react'
 import { Button } from './components/ui/button'
+import { Routes, Route } from 'react-router-dom'
+import ListingDetails from './pages/ListingDetails'
 
-function App() {
+function Home() {
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 px-6 py-10">
       <div className="mx-auto flex max-w-3xl flex-col gap-6 rounded-3xl border border-slate-200 bg-white p-10 shadow-lg">
@@ -23,6 +25,15 @@ function App() {
         </div>
       </div>
     </main>
+  )
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/:id" element={<ListingDetails />} />
+    </Routes>
   )
 }
 
