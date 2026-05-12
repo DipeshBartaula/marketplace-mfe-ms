@@ -1,18 +1,23 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { Button } from '../components/ui/button'
-import { useAuth } from '../composables/useAuth'
+import { onBeforeUnmount, onMounted } from 'vue'
+import { Button } from '@/components/ui/button'
+import { useShellAuth } from '@/composables/useShellAuth'
 
-const auth = useAuth()
-
-const passwordMask = '********'
+const auth = useShellAuth()
+let unsubscribeFromShellAuth: (() => void) | null = null
 
 onMounted(async () => {
-  await auth.initialize()
+  await auth.refresh()
+  unsubscribeFromShellAuth = auth.subscribeToShellAuthChanges()
+})
+
+onBeforeUnmount(() => {
+  unsubscribeFromShellAuth?.()
+  unsubscribeFromShellAuth = null
 })
 
 async function openLoginOrSignupPage() {
-  await auth.login()
+  await auth.loginWithShell()
 }
 
 function goToListings() {
@@ -29,27 +34,21 @@ function goToListings() {
 
     <div v-if="!auth.state.isAuthenticated" class="mt-4 space-y-4">
       <p class="text-sm text-muted-foreground">User is not logged in.</p>
-      <Button :disabled="!auth.isConfigured || auth.state.isLoading" @click="openLoginOrSignupPage">
-        Login / Signup with ZITADEL
+      <Button :disabled="!auth.canLogin || auth.state.isLoading" @click="openLoginOrSignupPage">
+        Login from app shell
       </Button>
     </div>
-    <p v-else class="mt-2 text-sm text-muted-foreground">Profile details.</p>
+    <p v-else class="mt-2 text-sm text-muted-foreground">Profile details from app-shell session.</p>
 
     <div v-if="auth.state.isAuthenticated" class="mt-6 space-y-4">
       <div class="rounded-md border border-border p-4">
         <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Name</p>
-        <p class="mt-1 text-sm text-card-foreground">{{ auth.displayName }}</p>
+        <p class="mt-1 text-sm text-card-foreground">{{ auth.state.displayName }}</p>
       </div>
 
       <div class="rounded-md border border-border p-4">
         <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Email</p>
-        <p class="mt-1 text-sm text-card-foreground">{{ auth.email }}</p>
-      </div>
-
-      <div class="rounded-md border border-border p-4">
-        <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Password</p>
-        <p class="mt-1 text-sm text-card-foreground">{{ passwordMask }}</p>
-        <p class="mt-1 text-xs text-muted-foreground">Passwords are managed by ZITADEL and cannot be shown.</p>
+        <p class="mt-1 text-sm text-card-foreground">{{ auth.state.email }}</p>
       </div>
     </div>
 

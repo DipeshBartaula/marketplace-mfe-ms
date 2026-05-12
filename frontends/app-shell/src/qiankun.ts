@@ -1,9 +1,38 @@
 import { registerMicroApps, start } from 'qiankun'
+import { watch } from 'vue'
+import { useAuth } from './composables/useAuth'
 
 let qiankunRegistered = false
 let qiankunStarted = false
+const shellAuth = useAuth()
+const authListeners = new Set<() => void>()
+
+function notifyAuthListeners() {
+  authListeners.forEach((listener) => {
+    listener()
+  })
+}
+
+function getAuthSnapshot() {
+  return {
+    isAuthenticated: shellAuth.state.isAuthenticated,
+    isLoading: shellAuth.state.isLoading,
+    displayName: shellAuth.displayName.value,
+    email: shellAuth.email.value,
+  }
+}
 
 function registerApps() {
+  watch(
+    () => [
+      shellAuth.state.isAuthenticated,
+      shellAuth.state.isLoading,
+      shellAuth.displayName.value,
+      shellAuth.email.value,
+    ],
+    notifyAuthListeners,
+  )
+
   registerMicroApps([
     {
       name: 'listings-mfe',
@@ -25,17 +54,27 @@ function registerApps() {
     },
     {
       name: 'account-mfe',
-      entry: 'http://localhost:7004',
+      entry: 'http://localhost:7003',
       container: '#subapp-viewport',
       activeRule: '/account',
       props: {
         basePath: '/account',
+        getAuthSnapshot,
+        login: () => shellAuth.login(),
+        subscribeToAuthChanges: (listener: () => void) => {
+          authListeners.add(listener)
+          return () => {
+            authListeners.delete(listener)
+          }
+        },
       },
     },
   ])
 }
 
 export function ensureQiankunStarted() {
+  void shellAuth.initialize()
+
   if (!qiankunRegistered) {
     registerApps()
     qiankunRegistered = true

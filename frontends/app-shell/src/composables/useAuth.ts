@@ -14,6 +14,7 @@ type AuthState = {
   isAuthenticated: boolean
   user: User | null
   userInfoName: string | null
+  userInfoEmail: string | null
   error: string | null
 }
 
@@ -22,6 +23,7 @@ const state = reactive<AuthState>({
   isAuthenticated: false,
   user: null,
   userInfoName: null,
+  userInfoEmail: null,
   error: null,
 })
 
@@ -41,6 +43,7 @@ function toMessage(error: unknown) {
 async function enrichFromUserInfo(user: User | null) {
   if (!user?.access_token) {
     state.userInfoName = null
+    state.userInfoEmail = null
     return
   }
 
@@ -51,8 +54,10 @@ async function enrichFromUserInfo(user: User | null) {
     const name = typeof info.name === 'string' ? info.name.trim() : ''
     const email = typeof info.email === 'string' ? info.email.trim() : ''
     state.userInfoName = givenName || preferredUsername || name || email || null
+    state.userInfoEmail = email || null
   } catch {
     state.userInfoName = null
+    state.userInfoEmail = null
   }
 }
 
@@ -67,6 +72,7 @@ async function initialize() {
     state.error = toMessage(error)
     setUser(null)
     state.userInfoName = null
+    state.userInfoEmail = null
   } finally {
     state.isLoading = false
   }
@@ -122,11 +128,18 @@ const displayName = computed(() => {
 
 const initials = computed(() => displayName.value.trim().charAt(0).toUpperCase() || 'U')
 
+const email = computed(() => {
+  if (state.userInfoEmail && state.userInfoEmail.length > 0) return state.userInfoEmail
+  const profileEmail = state.user?.profile.email
+  return typeof profileEmail === 'string' && profileEmail.length > 0 ? profileEmail : null
+})
+
 export function useAuth() {
   return {
     state: readonly(state),
     isConfigured: isOidcConfigured,
     displayName,
+    email,
     initials,
     initialize,
     login,

@@ -5,10 +5,18 @@ import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
 import App from './App.vue'
 import createAppRouter from './router'
+import { setShellAuthBridge, type ShellAuthBridge } from './composables/useShellAuth'
+
+type QiankunWindow = Window & {
+  __POWERED_BY_QIANKUN__?: boolean
+}
 
 type QiankunProps = {
   container?: Element
   basePath?: string
+  getAuthSnapshot?: ShellAuthBridge['getAuthSnapshot']
+  login?: ShellAuthBridge['login']
+  subscribeToAuthChanges?: ShellAuthBridge['subscribeToAuthChanges']
 }
 
 let app: VueApp<Element> | null = null
@@ -17,13 +25,20 @@ function render(props: QiankunProps = {}) {
   const container = props.container
   const mountElement = (container?.querySelector('#app') as Element | null) ?? document.querySelector('#app')
   const router = createAppRouter(props.basePath ?? '/')
+  setShellAuthBridge({
+    getAuthSnapshot: props.getAuthSnapshot,
+    login: props.login,
+    subscribeToAuthChanges: props.subscribeToAuthChanges,
+  })
 
   app = createApp(App)
   app.use(router)
   app.mount(mountElement as Element)
 }
 
-if (!(window as any).__POWERED_BY_QIANKUN__) {
+const qiankunWindow = window as QiankunWindow
+
+if (!qiankunWindow.__POWERED_BY_QIANKUN__) {
   render()
 }
 

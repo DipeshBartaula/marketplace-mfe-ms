@@ -33,7 +33,7 @@ const authButtonText = computed(() => {
 
 const profileEmail = computed(() => {
   const maybeEmail = auth.state.user?.profile.email
-  return typeof maybeEmail === 'string' && maybeEmail.length > 0 ? maybeEmail : 'No email available'
+  return typeof maybeEmail === 'string' && maybeEmail.length > 0 ? maybeEmail : ''
 })
 
 async function onAuthClick() {
@@ -118,7 +118,7 @@ function toggleThemeMode() {
           class="absolute right-0 z-50 mt-2 w-72 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
         >
           <p class="text-sm font-medium text-foreground">{{ auth.displayName }}</p>
-          <p class="mt-1 truncate text-xs text-muted-foreground">{{ profileEmail }}</p>
+          <p v-if="profileEmail" class="mt-1 truncate text-xs text-muted-foreground">{{ profileEmail }}</p>
           <div class="mt-3 flex items-center justify-between gap-2">
             <Button size="sm" class="flex-1" @click="goToAccount">Account</Button>
             <Button size="sm" variant="outline" @click="onLogoutClick">Logout</Button>
