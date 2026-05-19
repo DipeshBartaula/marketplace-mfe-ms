@@ -5,11 +5,16 @@ This repo currently has two backend services:
 - `profile-service` (domain service) on `http://localhost:8081`
 - `bff` (gateway/BFF) on `http://localhost:8080`
 
+It also includes one backend infrastructure dependency in Docker:
+
+- `redis` on `localhost:6379`
+
 `bff` depends on `profile-service`, so start `profile-service` first.
 
 ## Prerequisites
 
 - Go `1.26+`
+- Docker Engine + Docker Compose (for containerized run)
 - ZITADEL issuer URL and audience values
 - Login/token setup guide: [`docs/ZITADEL-LOGIN.md`]
 
@@ -47,6 +52,39 @@ Individual services:
 make dev-profile
 make dev-bff
 ```
+
+## 2b) Quick start with Docker
+
+From repo root:
+
+```bash
+make docker-backends-up
+```
+
+Then verify:
+
+```bash
+curl http://localhost:8081/healthz
+curl http://localhost:8080/healthz
+```
+
+Optional Redis connectivity check:
+
+```bash
+docker compose -f backends/docker-compose.yml exec redis redis-cli ping
+```
+
+Useful commands:
+
+```bash
+make docker-backends-logs
+make docker-backends-down
+make docker-backends-build
+```
+
+For a detailed Docker guide and instructions to add new backend services to Docker Compose, see:
+
+- [backends/DOCKER.md]
 
 ## 3) Run services manually (zsh/bash)
 

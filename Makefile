@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help check-env dev-profile dev-bff dev-backends test-profile test-bff test-backends
+.PHONY: help check-env dev-profile dev-bff dev-backends test-profile test-bff test-backends docker-backends-up docker-backends-down docker-backends-logs docker-backends-build
 
 help:
 	@echo "Available targets:"
@@ -11,6 +11,10 @@ help:
 	@echo "  make test-profile   Run profile-service tests"
 	@echo "  make test-bff       Run bff tests"
 	@echo "  make test-backends  Run all backend tests"
+	@echo "  make docker-backends-up     Build and run backend containers"
+	@echo "  make docker-backends-down   Stop backend containers"
+	@echo "  make docker-backends-logs   Tail backend container logs"
+	@echo "  make docker-backends-build  Build backend container images"
 
 check-env:
 	@test -f backends/profile-service/.env || (echo "Missing backends/profile-service/.env (copy from .env.example)" && exit 1)
@@ -51,3 +55,15 @@ test-bff:
 	go test ./...
 
 test-backends: test-profile test-bff
+
+docker-backends-up: check-env
+	@docker compose -f backends/docker-compose.yml up --build -d
+
+docker-backends-down:
+	@docker compose -f backends/docker-compose.yml down
+
+docker-backends-logs:
+	@docker compose -f backends/docker-compose.yml logs -f
+
+docker-backends-build:
+	@docker compose -f backends/docker-compose.yml build
