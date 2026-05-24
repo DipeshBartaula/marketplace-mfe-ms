@@ -1,108 +1,68 @@
 # Listing Service
 
-This is the backend service for the Listings Microfrontend (`listings-mfe`), built with **FastAPI** and **SQLAlchemy**. 
+This is the backend service for the Listings Microfrontend (`listings-mfe`), built with **FastAPI** and **SQLAlchemy**.
 
-It handles creating, reading, updating, and deleting product listings, categories, and materials. It also securely manages image uploads for listings.
+## 🚀 Getting Started
 
----
+Follow these instructions to set up and run the project locally.
 
-## 🏗️ Architecture & Stack
-
-- **Framework**: [FastAPI](https://fastapi.tiangolo.com/)
-- **Database**: SQLite (via [SQLAlchemy](https://www.sqlalchemy.org/) ORM)
-- **Configuration**: Pydantic Settings (`.env` file)
-- **Authentication**: JWT-based (Tokens minted by the Go BFF Gateway)
-- **Containerization**: Docker & Docker Compose
-
-### Inter-Service Communication (BFF)
-This service sits behind the **BFF Gateway (Backend-For-Frontend)**. The BFF handles OIDC logins with Zitadel and maintains the user session. 
-When the BFF forwards a request to this service, it attaches an internal JWT signed with a shared secret (`INTERNAL_JWT_SECRET`). The Listing Service decodes this token to extract the user's ID (`seller`) to associate with the listing.
-
----
-
-## 🚀 Getting Started (Local Development)
-
-### 1. Environment Setup
-
-Before running the application, you must configure the environment variables.
-
-Copy the example environment file:
-```bash
-cp .env.example .env
-```
-
-Ensure the `INTERNAL_JWT_SECRET` in your `.env` perfectly matches the secret configured in the BFF Gateway, otherwise all protected requests will fail with `Signature verification failed`.
-
-### 2. Running with Docker Compose (Recommended)
-
-To run the entire backend stack together (Listing Service, Profile Service, BFF, Redis):
-
-```bash
-cd ../ # Move up to the /backends directory
-docker compose up --build
-```
-The Docker entrypoint automatically installs dependencies, seeds the SQLite database if it's empty, and starts the Uvicorn server on port `8000`.
-
-### 3. Running Locally (Without Docker)
+### 1. Set Up Virtual Environment
 
 It is highly recommended to run this service inside a Python virtual environment.
+Navigate to this directory (`backends/listing-service`) and run:
 
 ```bash
-# Create and activate virtual environment
+# Create the virtual environment
 python3 -m venv venv
-source venv/bin/activate  # macOS/Linux
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Apply database migrations (creates `data/listings.db` and tables)
-alembic upgrade head
-
-# Seed the database with initial categories and dummy data
-python seed.py
-
-# Run the FastAPI development server
-uvicorn app.main:app --reload --port 8000
+# Activate it (macOS/Linux)
+source venv/bin/activate
 ```
 
-The API will now be available at `http://localhost:8000`. 
-Interactive API documentation (Swagger UI) is available at `http://localhost:8000/docs`.
+### 2. Install Dependencies
 
----
+With your virtual environment active, install the required packages:
 
-## 🗄️ Database Migrations (Alembic)
+```bash
+pip install -r requirements.txt
+```
 
-We use **Alembic** to automate and manage database schema changes safely.
+### 3. Seed the Database
 
-When the container starts via `docker compose up`, it automatically runs `alembic upgrade head` to ensure your local SQLite database schema matches the latest SQLAlchemy models before seeding.
+We have provided a seed script to initialize the SQLite database (`listings.db`) with dummy sellers and listings. To run it:
 
-### Making a Schema Change
-If you modify an existing model or add a new model in `app/models/`, you **must** generate a migration script so everyone else's database can update safely without losing data.
+```bash
+python seed.py
+```
+*(You can run this anytime to reset the database to its default state).*
 
-1. Ensure your local virtual environment is active.
-2. Run the autogenerate command with a descriptive message:
-   ```bash
-   alembic revision --autogenerate -m "added status column to listings"
-   ```
-3. A new python script will be created in `alembic/versions/`. Review this file to ensure it captured your changes correctly.
-4. Commit this new migration file to Git! 
+### 4. Run the Development Server
 
-The next time anyone (or the pipeline) runs the app, the new migration will be automatically applied.
+Start the FastAPI application using `uvicorn`:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+The API will be available at `http://127.0.0.1:8000`.
+You can view the interactive API documentation (Swagger UI) by visiting `http://127.0.0.1:8000/docs`.
 
 ---
 
 ## 📁 Folder Structure Explained
 
-This project follows a layered architecture to keep logic separated:
+This project follows a clean, layered architecture to keep database logic, business logic, and API routes separate.
 
-* **`app/main.py`**: The entry point of the application.
-* **`app/core/`**: Core configurations (Database setup, Auth logic, Pydantic settings).
-* **`app/models/`**: SQLAlchemy models. Defines the physical database tables.
-* **`app/schemas/`**: Pydantic models. Defines request/response payloads and data validation.
-* **`app/repositories/`**: Direct database queries (CRUD operations).
-* **`app/services/`**: Business logic layer. Mediates between controllers and repositories.
-* **`app/controllers/`**: FastAPI API routes. Defines endpoints and dependency injections.
-* **`app/utils/`**: Helper utilities (e.g., file saving).
-* **`data/`**: Local storage for the SQLite database file.
-* **`uploads/`**: Local storage for uploaded images.
-* **`seed.py`**: Script to pre-populate the database with categories, materials, and sample listings.
+* **`app/main.py`**: The entry point of the application where the FastAPI instance is created and routers are included.
+* **`app/core/`**: Contains core configurations.
+  * `database.py`: Sets up the SQLAlchemy database engine and session.
+* **`app/models/`**: (The Database Layer)
+  * Contains SQLAlchemy models. These define the actual structure of the database tables (how data is physically stored).
+* **`app/schemas/`**: (The API/Validation Layer)
+  * Contains Pydantic models. These define the shape of the data moving in and out of the API. They handle data validation and serialization (e.g., ensuring a `POST` request has all required fields).
+* **`app/repositories/`**: (The Data Access Layer)
+  * Contains all direct database queries (CRUD operations). This keeps SQL/ORM logic out of the controllers and services.
+* **`app/services/`**: (The Business Logic Layer)
+  * Contains business rules. It acts as the middleman between controllers and repositories. If an entity needs complex validation or processing before saving, it happens here.
+* **`app/controllers/`**: (The Routing Layer)
+  * Contains the actual FastAPI API routes (endpoints). They receive the HTTP request, call the appropriate `service`, and return the response. No business or database logic should live here!
