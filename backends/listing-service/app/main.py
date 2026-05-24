@@ -1,0 +1,25 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.database import engine
+from app.models.listing import Base
+from app.controllers import listing
+
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="Listing Service API")
+
+# Configure CORS for microfrontend access
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], 
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(listing.router)
+
+@app.get("/")
+def read_root():
+    return {"message": "Welcome to the Listing Service API"}
