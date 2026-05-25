@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { Search, Bell, MessageSquare, Heart, Star, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '../components/ui/button'
-import { listingService, Listing } from '../services/listingService'
+import { listingService } from '../services/listingService'
+import type { Listing } from '../types/listing'
 
 export default function ListingDetails() {
   const { id } = useParams()

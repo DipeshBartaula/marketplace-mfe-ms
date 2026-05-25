@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { Badge, Button, Card, Input, Select } from "../components/ui";
-import { listingService, ListingPreview } from "../services/listingService";
+import { listingService } from "../services/listingService";
+import type { ListingPreview } from "../types/listing";
 
 type ShellProps = {
   getAuthSnapshot?: () => { isAuthenticated: boolean }
@@ -22,7 +23,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
   useEffect(() => {
     setLoading(true);
     listingService
-      .getFeaturedListings()
+      .getListings()
       .then((data) => setProducts(data))
       .finally(() => setLoading(false));
   }, []);
