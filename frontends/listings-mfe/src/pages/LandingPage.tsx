@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { Badge, Button, Card, Input, Select } from "../components/ui";
-import { listingService, ListingPreview } from "../services/listingService";
+import { listingService } from "../services/listingService";
+import type { ListingPreview } from "../types/listing";
 
 export const LandingPage = () => {
   const [activeCategory, setActiveCategory] = useState("ALL");
@@ -15,7 +16,7 @@ export const LandingPage = () => {
   useEffect(() => {
     setLoading(true);
     listingService
-      .getFeaturedListings()
+      .getListings()
       .then((data) => setProducts(data))
       .finally(() => setLoading(false));
   }, []);
