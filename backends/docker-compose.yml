@@ -1,0 +1,45 @@
+name: microservices-backends
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  profile-service:
+    build:
+      context: ./profile-service
+      dockerfile: Dockerfile
+    env_file:
+      - ./profile-service/.env
+    ports:
+      - "8081:8081"
+    restart: unless-stopped
+
+  bff:
+    build:
+      context: ./bff
+      dockerfile: Dockerfile
+    depends_on:
+      - redis
+      - profile-service
+    env_file:
+      - ./bff/.env
+    environment:
+      PROFILE_SERVICE_BASE_URL: http://profile-service:8081
+      REDIS_ADDR: redis:6379
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  redis-data:

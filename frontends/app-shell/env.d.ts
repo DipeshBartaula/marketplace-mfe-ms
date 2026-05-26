@@ -9,9 +9,5 @@ declare module '*.vue' {
 declare module '*.css'
 
 declare const __APP_CONFIG__: {
-  OIDC_AUTHORITY: string
-  OIDC_CLIENT_ID: string
-  OIDC_REDIRECT_URI: string
-  OIDC_POST_LOGOUT_REDIRECT_URI: string
-  OIDC_SCOPE: string
+  BFF_BASE_URL: string
 }

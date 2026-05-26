@@ -8,10 +8,20 @@ import (
 
 func TestLoadFromEnvSuccess(t *testing.T) {
 	t.Setenv("OIDC_ISSUER_URL", "https://issuer.example.com")
-	t.Setenv("OIDC_AUDIENCE", "bff-api")
+	t.Setenv("OIDC_CLIENT_ID", "bff-client")
+	t.Setenv("OIDC_CLIENT_SECRET", "secret")
+	t.Setenv("OIDC_REDIRECT_URL", "http://localhost:8080/auth/callback")
+	t.Setenv("OIDC_POST_LOGOUT_REDIRECT_URL", "http://localhost:7000/")
 	t.Setenv("PROFILE_SERVICE_BASE_URL", "http://localhost:9090")
+	t.Setenv("INTERNAL_JWT_SECRET", "internal-secret")
 	t.Setenv("PORT", "8090")
 	t.Setenv("HTTP_CLIENT_TIMEOUT", "3s")
+	t.Setenv("SESSION_IDLE_TTL", "15m")
+	t.Setenv("SESSION_ABSOLUTE_TTL", "48h")
+	t.Setenv("SESSION_COOKIE_SECURE", "false")
+	t.Setenv("REDIS_ADDR", "redis:6379")
+	t.Setenv("REDIS_DB", "2")
+	t.Setenv("ALLOWED_ORIGINS", "http://localhost:7000,http://localhost:7001")
 	t.Setenv("APP_VERSION", "1.2.3")
 
 	cfg, err := LoadFromEnv()
@@ -24,6 +34,21 @@ func TestLoadFromEnvSuccess(t *testing.T) {
 	}
 	if cfg.HTTPClientTimeout != 3*time.Second {
 		t.Fatalf("expected timeout 3s, got %s", cfg.HTTPClientTimeout)
+	}
+	if cfg.SessionIdleTTL != 15*time.Minute {
+		t.Fatalf("expected idle ttl 15m, got %s", cfg.SessionIdleTTL)
+	}
+	if cfg.SessionAbsoluteTTL != 48*time.Hour {
+		t.Fatalf("expected absolute ttl 48h, got %s", cfg.SessionAbsoluteTTL)
+	}
+	if cfg.SessionCookieSecure {
+		t.Fatal("expected secure cookie false")
+	}
+	if cfg.RedisDB != 2 {
+		t.Fatalf("expected redis db 2, got %d", cfg.RedisDB)
+	}
+	if len(cfg.AllowedOrigins) != 2 {
+		t.Fatalf("expected 2 allowed origins, got %d", len(cfg.AllowedOrigins))
 	}
 	if cfg.Version != "1.2.3" {
 		t.Fatalf("expected version 1.2.3, got %s", cfg.Version)
@@ -41,8 +66,12 @@ func TestLoadFromEnvMissingRequired(t *testing.T) {
 
 func TestLoadFromEnvInvalidDuration(t *testing.T) {
 	t.Setenv("OIDC_ISSUER_URL", "https://issuer.example.com")
-	t.Setenv("OIDC_AUDIENCE", "bff-api")
+	t.Setenv("OIDC_CLIENT_ID", "bff-client")
+	t.Setenv("OIDC_CLIENT_SECRET", "secret")
+	t.Setenv("OIDC_REDIRECT_URL", "http://localhost:8080/auth/callback")
+	t.Setenv("OIDC_POST_LOGOUT_REDIRECT_URL", "http://localhost:7000/")
 	t.Setenv("PROFILE_SERVICE_BASE_URL", "http://localhost:9090")
+	t.Setenv("INTERNAL_JWT_SECRET", "internal-secret")
 	t.Setenv("HTTP_CLIENT_TIMEOUT", "invalid")
 
 	_, err := LoadFromEnv()
@@ -55,10 +84,25 @@ func clearRelevantEnv(t *testing.T) {
 	t.Helper()
 	keys := []string{
 		"OIDC_ISSUER_URL",
-		"OIDC_AUDIENCE",
+		"OIDC_CLIENT_ID",
+		"OIDC_CLIENT_SECRET",
+		"OIDC_REDIRECT_URL",
+		"OIDC_POST_LOGOUT_REDIRECT_URL",
+		"OIDC_SCOPE",
 		"PROFILE_SERVICE_BASE_URL",
+		"PROFILE_SERVICE_AUDIENCE",
 		"PORT",
 		"HTTP_CLIENT_TIMEOUT",
+		"SESSION_IDLE_TTL",
+		"SESSION_ABSOLUTE_TTL",
+		"SESSION_COOKIE_SECURE",
+		"REDIS_ADDR",
+		"REDIS_PASSWORD",
+		"REDIS_DB",
+		"INTERNAL_JWT_ISSUER",
+		"INTERNAL_JWT_SECRET",
+		"ALLOWED_ORIGINS",
+		"DEFAULT_RETURN_TO",
 		"APP_VERSION",
 	}
 	for _, key := range keys {

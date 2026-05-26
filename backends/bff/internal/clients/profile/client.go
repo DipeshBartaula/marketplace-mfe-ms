@@ -34,18 +34,26 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("profile service returned status %d: %s", e.StatusCode, e.Message)
 }
 
-type HTTPClient struct {
-	baseURL string
-	client  *http.Client
+type TokenProvider interface {
+	TokenForAudience(ctx context.Context, audience string, user auth.Claims) (string, error)
 }
 
-func NewHTTPClient(baseURL string, client *http.Client) *HTTPClient {
+type HTTPClient struct {
+	baseURL       string
+	audience      string
+	tokenProvider TokenProvider
+	client        *http.Client
+}
+
+func NewHTTPClient(baseURL string, audience string, provider TokenProvider, client *http.Client) *HTTPClient {
 	if client == nil {
 		client = http.DefaultClient
 	}
 	return &HTTPClient{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		client:  client,
+		baseURL:       strings.TrimRight(baseURL, "/"),
+		audience:      strings.TrimSpace(audience),
+		tokenProvider: provider,
+		client:        client,
 	}
 }
 
@@ -59,7 +67,9 @@ func (c *HTTPClient) GetMe(ctx context.Context, claims auth.Claims) (Me, error) 
 	if err != nil {
 		return Me{}, err
 	}
-	httpx.SetBearerToken(req, claims.RawToken)
+	if err := c.addAuth(req, claims); err != nil {
+		return Me{}, err
+	}
 
 	return c.doMeRequest(req)
 }
@@ -74,9 +84,23 @@ func (c *HTTPClient) UpdateMe(ctx context.Context, claims auth.Claims, update Up
 	if err != nil {
 		return Me{}, err
 	}
-	httpx.SetBearerToken(req, claims.RawToken)
+	if err := c.addAuth(req, claims); err != nil {
+		return Me{}, err
+	}
 
 	return c.doMeRequest(req)
+}
+
+func (c *HTTPClient) addAuth(req *http.Request, claims auth.Claims) error {
+	if c.tokenProvider == nil {
+		return fmt.Errorf("profile token provider is not configured")
+	}
+	token, err := c.tokenProvider.TokenForAudience(req.Context(), c.audience, claims)
+	if err != nil {
+		return fmt.Errorf("resolve service token: %w", err)
+	}
+	httpx.SetBearerToken(req, token)
+	return nil
 }
 
 func (c *HTTPClient) doMeRequest(req *http.Request) (Me, error) {

@@ -13,6 +13,14 @@ type AccountHandler struct {
 	profileClient profile.Client
 }
 
+type AccountMeResponse struct {
+	IsAuthenticated bool   `json:"isAuthenticated"`
+	UserID          string `json:"userId"`
+	Email           string `json:"email,omitempty"`
+	DisplayName     string `json:"displayName,omitempty"`
+	Scope           string `json:"scope,omitempty"`
+}
+
 func NewAccountHandler(profileClient profile.Client) *AccountHandler {
 	return &AccountHandler{profileClient: profileClient}
 }
@@ -30,7 +38,13 @@ func (h *AccountHandler) GetMe(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, me)
+	c.JSON(http.StatusOK, AccountMeResponse{
+		IsAuthenticated: true,
+		UserID:          me.ID,
+		Email:           me.Email,
+		DisplayName:     me.DisplayName,
+		Scope:           claims.Scope,
+	})
 }
 
 func (h *AccountHandler) PatchMe(c *gin.Context) {
