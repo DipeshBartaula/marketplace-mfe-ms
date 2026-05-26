@@ -1,17 +1,10 @@
-import type { User } from 'oidc-client-ts'
 import { computed, readonly, reactive } from 'vue'
-import {
-  completeLoginRedirect,
-  getCurrentUser,
-  isOidcConfigured,
-  loginWithRedirect,
-  logoutWithRedirect,
-} from '@/auth/oidc'
+import { fetchMe, getCookieValue, loginWithRedirect, logoutWithRedirect, type AuthMeResponse } from '@/auth/bff'
 
 type AuthState = {
   isLoading: boolean
   isAuthenticated: boolean
-  user: User | null
+  user: AuthMeResponse | null
   error: string | null
 }
 
@@ -22,9 +15,9 @@ const state = reactive<AuthState>({
   error: null,
 })
 
-function setUser(user: User | null) {
+function setUser(user: AuthMeResponse | null) {
   state.user = user
-  state.isAuthenticated = Boolean(user && !user.expired)
+  state.isAuthenticated = Boolean(user?.isAuthenticated)
 }
 
 function currentReturnPath() {
@@ -38,7 +31,7 @@ function toMessage(error: unknown) {
 async function initialize() {
   state.isLoading = true
   try {
-    const user = await getCurrentUser()
+    const user = await fetchMe()
     setUser(user)
     state.error = null
   } catch (error) {
@@ -51,37 +44,27 @@ async function initialize() {
 
 async function login() {
   state.error = null
-  await loginWithRedirect(currentReturnPath())
-}
-
-async function completeLogin() {
-  state.error = null
-  const user = await completeLoginRedirect()
-  setUser(user)
-
-  const maybeState = user.state as { returnTo?: unknown } | undefined
-  return typeof maybeState?.returnTo === 'string' && maybeState.returnTo.length > 0
-    ? maybeState.returnTo
-    : '/listings'
+  loginWithRedirect(currentReturnPath())
 }
 
 async function logout() {
   state.error = null
-  await logoutWithRedirect()
+  const csrf = getCookieValue('csrf')
+  const response = await logoutWithRedirect(csrf)
+  if (response.logoutUrl && response.logoutUrl.length > 0) {
+    window.location.href = response.logoutUrl
+    return
+  }
+  window.location.href = '/'
 }
 
 const displayName = computed(() => {
   if (!state.user) return 'Guest'
-
-  const profile = state.user.profile
-  if (typeof profile.preferred_username === 'string' && profile.preferred_username.length > 0) {
-    return profile.preferred_username
+  if (state.user.displayName && state.user.displayName.length > 0) {
+    return state.user.displayName
   }
-  if (typeof profile.name === 'string' && profile.name.length > 0) {
-    return profile.name
-  }
-  if (typeof profile.email === 'string' && profile.email.length > 0) {
-    return profile.email
+  if (state.user.email && state.user.email.length > 0) {
+    return state.user.email
   }
   return 'Account'
 })
@@ -91,13 +74,11 @@ const initials = computed(() => displayName.value.trim().charAt(0).toUpperCase()
 export function useAuth() {
   return {
     state: readonly(state),
-    isConfigured: isOidcConfigured,
+    isConfigured: true,
     displayName,
     initials,
     initialize,
     login,
-    completeLogin,
     logout,
   }
 }
-

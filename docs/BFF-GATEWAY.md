@@ -9,7 +9,7 @@ This document explains the purpose of the BFF in this repository, how it interac
 It is responsible for:
 
 - exposing stable, frontend-friendly APIs under `/api/v1/*`
-- validating bearer tokens from clients
+- validating session cookies from clients
 - forwarding calls to downstream microservices
 - normalizing errors and response shapes for frontend use
 - hiding internal service topology from MFEs
@@ -21,7 +21,7 @@ It is not responsible for domain data ownership or persistence.
 Current flow from microfrontend to backend:
 
 1. A microfrontend (mounted by app shell) calls BFF route (for example `GET /api/v1/account/me`).
-2. BFF auth middleware validates `Authorization: Bearer <token>`.
+2. BFF auth middleware validates `__Host-sid` cookie session.
 3. On success, BFF handler calls a typed downstream client.
 4. Downstream service returns domain response.
 5. BFF returns normalized JSON to frontend.
@@ -44,14 +44,14 @@ Example already present:
 
 Important current behavior:
 
-- BFF forwards the same user bearer token to downstream service.
-- Downstream services also validate the token independently.
+- BFF mints or exchanges service-scoped downstream token.
+- Downstream services validate service-scoped token independently.
 
 ## 4) Current BFF structure
 
 - `cmd/server`: process bootstrap, HTTP server, graceful shutdown
 - `internal/config`: env loading + validation
-- `internal/oidc`: token verifier integration
+- `internal/oidcclient`: OIDC login/token exchange integration
 - `internal/auth`: claims model + context helpers
 - `internal/http/errors.go` + `internal/http/middleware.go`: shared HTTP concerns
 - `internal/http/handler/<domain>.go`: domain handlers
@@ -76,7 +76,7 @@ Use this sequence for every new domain service integration.
   - request/response structs
   - `Client` interface
   - `HTTPClient` implementation
-- Forward bearer token to downstream request when user context is required.
+- Resolve service-scoped downstream token when user context is required.
 
 ### Step 3: Add BFF handlers and routes
 
@@ -124,7 +124,7 @@ Before merging new service integration, verify:
 - BFF and service both start with their `.env` files.
 - `go test ./...` passes in both service repos/folders.
 - Protected route returns:
-  - `401` without token
-  - success with valid token
+  - `401` without valid session cookie
+  - success with valid session cookie + CSRF for mutating routes
 - OpenAPI reflects implemented BFF routes.
 - BFF does not contain service-owned business logic.
