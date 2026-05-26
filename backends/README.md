@@ -27,16 +27,21 @@ cp backends/profile-service/.env.example backends/profile-service/.env
 cp backends/bff/.env.example backends/bff/.env
 ```
 
-Update values in both files:
+Update values in both files for the new session-based flow:
 
-- `OIDC_ISSUER_URL`
-- `OIDC_AUDIENCE`
+- `backends/bff/.env`:
+  - `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`
+  - `OIDC_REDIRECT_URL`, `OIDC_POST_LOGOUT_REDIRECT_URL`
+  - `INTERNAL_JWT_SECRET`
+  - `PROFILE_SERVICE_BASE_URL=http://localhost:8081`
+  - `REDIS_ADDR=localhost:6379`
+- `backends/profile-service/.env`:
+  - `AUTH_MODE=internal`
+  - `INTERNAL_JWT_ISSUER=bff`
+  - `INTERNAL_JWT_AUDIENCE=profile-service`
+  - `INTERNAL_JWT_SECRET` (same as BFF)
 
-Also set in `backends/bff/.env`:
-
-- `PROFILE_SERVICE_BASE_URL=http://localhost:8081`
-
-Note: for quick local testing with forwarded user tokens, set the same `OIDC_AUDIENCE` in both services.
+Note: `__Host-sid` cookie requires `Secure`. Use HTTPS in local/dev, or temporarily set `SESSION_COOKIE_SECURE=false` only for local debugging.
 
 ## 2) Quick start (Makefile, zsh/bash)
 
@@ -185,7 +190,7 @@ curl http://localhost:8081/healthz
 curl http://localhost:8080/healthz
 ```
 
-`/api/v1/account/me` on BFF requires a valid bearer token.
+`/api/v1/account/me` on BFF requires a valid `__Host-sid` session cookie.
 
 ## 8) Run tests
 

@@ -21,8 +21,15 @@ cp backends/bff/.env.example backends/bff/.env
 
 2. Set required values:
 
-- `OIDC_ISSUER_URL`
-- `OIDC_AUDIENCE`
+- `backends/bff/.env`:
+  - `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`
+  - `OIDC_REDIRECT_URL`, `OIDC_POST_LOGOUT_REDIRECT_URL`
+  - `INTERNAL_JWT_SECRET`
+- `backends/profile-service/.env`:
+  - `AUTH_MODE=internal`
+  - `INTERNAL_JWT_SECRET` (must match BFF)
+
+If you use `__Host-sid`, keep `SESSION_COOKIE_SECURE=true` and run HTTPS. For local HTTP-only debugging, temporarily set `SESSION_COOKIE_SECURE=false`.
 
 3. Start containers from repo root:
 
