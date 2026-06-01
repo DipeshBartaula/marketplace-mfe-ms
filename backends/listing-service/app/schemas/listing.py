@@ -2,20 +2,6 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Optional, List
 
-class SellerBase(BaseModel):
-    name: str
-    avatar: str
-    rating: float
-    reviewsCount: int
-
-class SellerCreate(SellerBase):
-    pass
-
-class Seller(SellerBase):
-    id: str
-
-    class Config:
-        from_attributes = True
 
 class ListingBase(BaseModel):
     title: str
@@ -31,7 +17,7 @@ class ListingBase(BaseModel):
     badgePosition: Optional[str] = None
 
 class ListingCreate(ListingBase):
-    seller_id: str
+    seller_zitadel_id: str
 
 class ListingUpdate(BaseModel):
     title: Optional[str] = None
@@ -48,7 +34,7 @@ class ListingUpdate(BaseModel):
 class Listing(ListingBase):
     id: str
     listedDate: datetime
-    seller: Seller
+    seller_zitadel_id: str
 
     class Config:
         from_attributes = True
