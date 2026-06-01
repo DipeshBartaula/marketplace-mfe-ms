@@ -7,16 +7,6 @@ from app.core.database import Base
 def generate_uuid():
     return str(uuid.uuid4())
 
-class Seller(Base):
-    __tablename__ = "sellers"
-    
-    id = Column(String, primary_key=True, default=generate_uuid, index=True)
-    name = Column(String, index=True)
-    avatar = Column(String)
-    rating = Column(Float)
-    reviewsCount = Column(Integer)
-    
-    listings = relationship("Listing", back_populates="seller")
 
 class Listing(Base):
     __tablename__ = "listings"
@@ -36,6 +26,5 @@ class Listing(Base):
     badge = Column(String, nullable=True)
     badgePosition = Column(String, nullable=True)
     
-    # Relationship to seller
-    seller_id = Column(String, ForeignKey("sellers.id"))
-    seller = relationship("Seller", back_populates="listings")
+    # Zitadel Reference
+    seller_zitadel_id = Column(String, index=True)
