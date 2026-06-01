@@ -1,7 +1,7 @@
 import datetime
 from sqlalchemy.orm import Session
 from app.core.database import SessionLocal, Base, engine
-from app.models.listing import Seller, Listing
+from app.models.listing import Listing
 import uuid
 
 def generate_id():
@@ -14,36 +14,16 @@ def seed_data():
     db: Session = SessionLocal()
     
     # Check if data already exists
-    if db.query(Seller).first():
+    if db.query(Listing).first():
         print("Database already seeded. Skipping.")
         db.close()
         return
 
-    print("Seeding sellers...")
-    seller1_id = "s1"
-    seller2_id = "s2"
-    
-    seller1 = Seller(
-        id=seller1_id,
-        name="Vintage Watches Inc.",
-        avatar="https://ui-avatars.com/api/?name=Vintage+Watches&background=0D8ABC&color=fff",
-        rating=4.8,
-        reviewsCount=124
-    )
-    
-    seller2 = Seller(
-        id=seller2_id,
-        name="Luxe Jewelers",
-        avatar="https://ui-avatars.com/api/?name=Luxe+Jewelers&background=D81B60&color=fff",
-        rating=4.9,
-        reviewsCount=89
-    )
-    
-    db.add_all([seller1, seller2])
-    db.commit()
-
     print("Seeding listings...")
     
+    seller1_zitadel_id = "123456789012345678"
+    seller2_zitadel_id = "987654321098765432"
+
     watch_image = "https://lh3.googleusercontent.com/aida-public/AB6AXuCVDfPZTy6TdocWAr9Po00xFEMaOeS_quxF9FdZ8_xWZN9IylywptdybpqOMHSHsOtbhGk99aI-cAG4Nc_VfE4GAiwx9pOyCNko7kA8s1pWI4KLL1XV-dfnvM1xXlNYSS2c_0Mdbl6M2NJzzx2_V5Uk2JAzm_ug2Z_chE8fvQWSrOlUXtYkcKbFRdAEt10CDY1fkpazUHZ3SXEfsBaygVFfaYrTUHHH8aS2NwSuOe9JZZoEf1werRy5SrpHdNzC2T6nws1l2zL2pUB5"
     jewelry_image = "https://lh3.googleusercontent.com/aida-public/AB6AXuBlg98MskyP1SnA6cT341l3WzNDruqFaWLTxedkzY5fd717OVuqBrXp5vex-hqBWptanonME7rBrBLBoiEhiFxDxJzhabPufBjUhzr9xVZYoaoebJC2CD07PZu7I88TVcpine7Qe1sy0NaIpNDviEQsWAeowgGmd8iCvz1R46pSAbP87ajPf5H4vDjrA4QFxMmraUhG_TptD-VpEM2PocwgxEruuRYzzniktiL6TT5UIG_hfe3Bju08nACuqHaIsVrqkGVlWWDmpi6K"
     leather_image = "https://lh3.googleusercontent.com/aida-public/AB6AXuCURDdKLF97JdsMN5LbkkFoScLs9Zl_0CBJYHbNYzDV2sx26j5MgCNa1n-xHLI75VUFASr7BcwIpay1FUW0weHJFKOWK8z8gFp61m0iEajsq_NN9Z4aJbSbwWZ5GvabIy9CE88HVWWd1j6A7-8ctSaDzMU_CoC_-7-z_aVhxfSbk9E4nfKoC3UsYxZAx_QbGz4M6QxhV--gHzII0XBK1lFdR0YaBgCzzOgclVH1tUUWLOZw-FqGDh-2mwZzAMW3tANrRhwJZlPSgjG9"
@@ -62,7 +42,7 @@ def seed_data():
             images=[watch_image],
             badge="Certified",
             badgePosition="top-left",
-            seller_id=seller1_id
+            seller_zitadel_id=seller1_zitadel_id
         ),
         Listing(
             id="2",
@@ -77,7 +57,7 @@ def seed_data():
             images=[jewelry_image],
             badge="Seller: @VOIDX",
             badgePosition="top-right",
-            seller_id=seller2_id
+            seller_zitadel_id=seller2_zitadel_id
         ),
         Listing(
             id="3",
@@ -92,7 +72,7 @@ def seed_data():
             images=[leather_image],
             badge=None,
             badgePosition=None,
-            seller_id=seller1_id
+            seller_zitadel_id=seller1_zitadel_id
         ),
         Listing(
             id="4",
@@ -107,7 +87,7 @@ def seed_data():
             images=[watch_image],
             badge="Archive",
             badgePosition="bottom-left",
-            seller_id=seller1_id
+            seller_zitadel_id=seller1_zitadel_id
         ),
         Listing(
             id="5",
@@ -122,14 +102,14 @@ def seed_data():
             images=[jewelry_image],
             badge="Museum Quality",
             badgePosition="top-right",
-            seller_id=seller2_id
+            seller_zitadel_id=seller2_zitadel_id
         )
     ]
     
     db.add_all(listings)
     db.commit()
     
-    print(f"Successfully seeded {len(listings)} listings and 2 sellers.")
+    print(f"Successfully seeded {len(listings)} listings.")
     db.close()
 
 if __name__ == "__main__":
