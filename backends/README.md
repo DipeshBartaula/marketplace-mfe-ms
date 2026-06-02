@@ -4,6 +4,7 @@ Backend services:
 
 - `profile-service` on `http://localhost:8081`
 - `bff` on `http://localhost:8080`
+- `chat-service` on `http://localhost:8082`
 - `redis` (dependency) on `localhost:6379`
 
 `bff` depends on `profile-service` and Redis.
@@ -20,6 +21,7 @@ Backend services:
 ```bash
 cp backends/profile-service/.env.example backends/profile-service/.env
 cp backends/bff/.env.example backends/bff/.env
+cp backends/chat-service/.env.example backends/chat-service/.env
 ```
 
 `backends/bff/.env` required:
@@ -41,6 +43,12 @@ cp backends/bff/.env.example backends/bff/.env
 - `INTERNAL_JWT_AUDIENCE=profile-service`
 - `INTERNAL_JWT_SECRET` (same as BFF)
 
+`backends/chat-service/.env` optional overrides:
+
+- `PORT` default `8082`
+- `ALLOWED_ORIGINS` for browser websocket origins
+- `WS_ALLOW_ALL_ORIGINS=false` by default
+
 Local HTTP note: set `SESSION_COOKIE_SECURE=false` for localhost without HTTPS.
 
 ## 2) Run with Make
@@ -56,6 +64,7 @@ Or per service:
 ```bash
 make dev-profile
 make dev-bff
+make dev-chat
 ```
 
 ## 3) Run with Docker
@@ -64,6 +73,7 @@ make dev-bff
 make docker-backends-up
 curl http://localhost:8081/healthz
 curl http://localhost:8080/healthz
+curl http://localhost:8082/healthz
 ```
 
 More Docker details:
@@ -88,6 +98,14 @@ set -a; source .env; set +a
 go run ./cmd/server
 ```
 
+Terminal 3:
+
+```bash
+cd backends/chat-service
+set -a; source .env; set +a
+go run ./cmd/server
+```
+
 ## 5) Verify auth flow
 
 1. Open shell app (`http://localhost:7000`).
@@ -100,6 +118,7 @@ go run ./cmd/server
 ```bash
 cd backends/profile-service && go test ./...
 cd backends/bff && go test ./...
+cd backends/chat-service && go test ./...
 ```
 
 Or from repo root:
