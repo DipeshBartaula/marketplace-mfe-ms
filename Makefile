@@ -38,7 +38,7 @@ dev-bff:
 dev-chat:
 	@cd backends/chat-service; \
 	set -a; source .env; set +a; \
-	go run ./cmd/server
+	go run .
 
 dev-backends: check-env
 	@set -euo pipefail; \
@@ -55,7 +55,7 @@ dev-backends: check-env
 	sleep 1; \
 	( cd backends/bff; set -a; source .env; set +a; go run ./cmd/server ) & bff_pid=$$!; \
 	sleep 1; \
-	( cd backends/chat-service; set -a; source .env; set +a; go run ./cmd/server ) & chat_pid=$$!; \
+	( cd backends/chat-service; set -a; source .env; set +a; go run . ) & chat_pid=$$!; \
 	echo "profile-service pid=$$profile_pid"; \
 	echo "bff pid=$$bff_pid"; \
 	echo "chat-service pid=$$chat_pid"; \
