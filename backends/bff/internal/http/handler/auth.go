@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 type AuthHandler struct {
 	oidcClient         *oidcclient.Client
 	sessionManager     *session.Manager
+	logger             *slog.Logger
 	stateSecret        []byte
 	defaultReturnTo    string
 	cookieSecure       bool
@@ -25,14 +27,19 @@ type AuthHandler struct {
 func NewAuthHandler(
 	oidcClient *oidcclient.Client,
 	sessionManager *session.Manager,
+	logger *slog.Logger,
 	stateSecret string,
 	defaultReturnTo string,
 	cookieSecure bool,
 	sessionAbsoluteTTL time.Duration,
 ) *AuthHandler {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &AuthHandler{
 		oidcClient:         oidcClient,
 		sessionManager:     sessionManager,
+		logger:             logger,
 		stateSecret:        []byte(stateSecret),
 		defaultReturnTo:    defaultReturnTo,
 		cookieSecure:       cookieSecure,
@@ -85,8 +92,18 @@ func (h *AuthHandler) Callback(c *gin.Context) {
 		c.Error(httpcore.NewAPIError(http.StatusUnauthorized, "invalid_identity", "failed to parse identity"))
 		return
 	}
+	identity = h.resolveIdentityWithUserInfo(c, identity, tokens.AccessToken)
 
-	record, err := h.sessionManager.Create(c.Request.Context(), identity.Subject, identity.Email, identity.Scope, tokens.AccessToken, tokens.RefreshToken, tokens.IDToken)
+	record, err := h.sessionManager.Create(
+		c.Request.Context(),
+		identity.Subject,
+		identity.Email,
+		identity.DisplayName,
+		identity.Scope,
+		tokens.AccessToken,
+		tokens.RefreshToken,
+		tokens.IDToken,
+	)
 	if err != nil {
 		c.Error(httpcore.NewAPIError(http.StatusInternalServerError, "session_create_failed", "failed to create session"))
 		return
@@ -146,4 +163,32 @@ func (h *AuthHandler) verifyState(raw string) (string, error) {
 		returnTo = h.defaultReturnTo
 	}
 	return returnTo, nil
+}
+
+func (h *AuthHandler) resolveIdentityWithUserInfo(c *gin.Context, identity oidcclient.Identity, accessToken string) oidcclient.Identity {
+	userInfo, err := h.oidcClient.FetchUserInfo(c.Request.Context(), accessToken)
+	if err != nil {
+		h.logger.Warn("failed to fetch oidc userinfo",
+			"request_id", c.GetString("request_id"),
+			"error", err,
+		)
+		return identity
+	}
+
+	if strings.TrimSpace(identity.Email) == "" {
+		identity.Email = strings.TrimSpace(userInfo.Email)
+	}
+	if strings.TrimSpace(identity.DisplayName) == "" {
+		identity.DisplayName = firstNonEmpty(userInfo.Name, userInfo.PreferredUsername)
+	}
+	return identity
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if trimmed := strings.TrimSpace(value); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
 }
