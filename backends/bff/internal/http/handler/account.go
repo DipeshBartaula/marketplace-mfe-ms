@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strings"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/auth"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
@@ -37,12 +38,20 @@ func (h *AccountHandler) GetMe(c *gin.Context) {
 		c.Error(err)
 		return
 	}
+	email := strings.TrimSpace(me.Email)
+	if email == "" {
+		email = strings.TrimSpace(claims.Email)
+	}
+	displayName := strings.TrimSpace(me.DisplayName)
+	if displayName == "" {
+		displayName = strings.TrimSpace(claims.DisplayName)
+	}
 
 	c.JSON(http.StatusOK, AccountMeResponse{
 		IsAuthenticated: true,
 		UserID:          me.ID,
-		Email:           me.Email,
-		DisplayName:     me.DisplayName,
+		Email:           email,
+		DisplayName:     displayName,
 		Scope:           claims.Scope,
 	})
 }

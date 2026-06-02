@@ -214,6 +214,50 @@ func TestNewRejectsUnsupportedTokenAuthMethod(t *testing.T) {
 	}
 }
 
+func TestFetchUserInfoSuccess(t *testing.T) {
+	oidcServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/oidc/v1/userinfo" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer user-access-token" {
+			t.Fatalf("expected bearer token header, got %q", got)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"sub":                "user-123",
+			"email":              "user@example.com",
+			"name":               "User Name",
+			"preferred_username": "user.name",
+		})
+	}))
+	defer oidcServer.Close()
+
+	client := mustNewSecretPostClient(t, oidcServer.URL)
+	info, err := client.FetchUserInfo(context.Background(), "user-access-token")
+	if err != nil {
+		t.Fatalf("FetchUserInfo() error = %v", err)
+	}
+	if info.Subject != "user-123" || info.Email != "user@example.com" || info.Name != "User Name" || info.PreferredUsername != "user.name" {
+		t.Fatalf("unexpected userinfo payload: %+v", info)
+	}
+}
+
+func TestFetchUserInfoFailure(t *testing.T) {
+	oidcServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"code":    "internal_error",
+			"message": "boom",
+		})
+	}))
+	defer oidcServer.Close()
+
+	client := mustNewSecretPostClient(t, oidcServer.URL)
+	if _, err := client.FetchUserInfo(context.Background(), "user-access-token"); err == nil {
+		t.Fatal("expected userinfo fetch error")
+	}
+}
+
 func hasCookie(cookies []*http.Cookie, name string) bool {
 	for _, cookie := range cookies {
 		if cookie.Name == name {

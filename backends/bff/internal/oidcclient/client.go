@@ -51,9 +51,17 @@ type TokenSet struct {
 }
 
 type Identity struct {
-	Subject string
-	Email   string
-	Scope   string
+	Subject     string
+	Email       string
+	DisplayName string
+	Scope       string
+}
+
+type UserInfo struct {
+	Subject           string `json:"sub"`
+	Email             string `json:"email,omitempty"`
+	Name              string `json:"name,omitempty"`
+	PreferredUsername string `json:"preferred_username,omitempty"`
 }
 
 type tokenResponse struct {
@@ -222,6 +230,10 @@ func (c *Client) ParseIdentity(tokens TokenSet) (Identity, error) {
 	}
 	subject, _ := claims["sub"].(string)
 	email, _ := claims["email"].(string)
+	displayName, _ := claims["name"].(string)
+	if strings.TrimSpace(displayName) == "" {
+		displayName, _ = claims["preferred_username"].(string)
+	}
 	scope := tokens.Scope
 	if scope == "" {
 		if claimScope, ok := claims["scope"].(string); ok {
@@ -231,7 +243,38 @@ func (c *Client) ParseIdentity(tokens TokenSet) (Identity, error) {
 	if subject == "" {
 		return Identity{}, fmt.Errorf("missing subject in id_token")
 	}
-	return Identity{Subject: subject, Email: email, Scope: scope}, nil
+	return Identity{
+		Subject:     subject,
+		Email:       strings.TrimSpace(email),
+		DisplayName: strings.TrimSpace(displayName),
+		Scope:       scope,
+	}, nil
+}
+
+func (c *Client) FetchUserInfo(ctx context.Context, accessToken string) (UserInfo, error) {
+	token := strings.TrimSpace(accessToken)
+	if token == "" {
+		return UserInfo{}, fmt.Errorf("access token is required")
+	}
+	userInfoURL := c.issuerURL + "/oidc/v1/userinfo"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, userInfoURL, nil)
+	if err != nil {
+		return UserInfo{}, fmt.Errorf("build userinfo request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	info, err := httpx.DoJSON[UserInfo](c.httpClient, req, nil)
+	if err != nil {
+		return UserInfo{}, fmt.Errorf("userinfo request failed: %w", err)
+	}
+	if strings.TrimSpace(info.Subject) == "" {
+		return UserInfo{}, fmt.Errorf("userinfo response missing sub")
+	}
+	info.Subject = strings.TrimSpace(info.Subject)
+	info.Email = strings.TrimSpace(info.Email)
+	info.Name = strings.TrimSpace(info.Name)
+	info.PreferredUsername = strings.TrimSpace(info.PreferredUsername)
+	return info, nil
 }
 
 func (c *Client) fetchToken(ctx context.Context, form url.Values) (TokenSet, error) {
