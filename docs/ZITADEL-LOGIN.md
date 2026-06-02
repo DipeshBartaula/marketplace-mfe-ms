@@ -1,186 +1,138 @@
-# ZITADEL Login Guide (PKCE + Auth Code)
+# ZITADEL Setup for BFF Session Auth
 
-This guide explains how to log in with ZITADEL and call our BFF.
+This project uses a BFF-managed session cookie flow:
 
-It covers:
+- browser logs in through the BFF
+- BFF handles OIDC Authorization Code + PKCE with ZITADEL
+- browser stores only `__Host-sid` and `csrf` cookies
+- MFEs call the BFF with `credentials: include`
+- BFF calls backend services on behalf of the user
 
-- ZITADEL application setup
-- Postman OAuth2 setup (Authorization Code + PKCE)
-- Frontend setup (App Shell)
-- Manual PKCE/Auth Code flow for debugging
+No browser bearer token storage is used.
 
-## 1) Required ZITADEL Applications
+## 1) Create the ZITADEL Application
 
-Create these applications in your ZITADEL project:
+Create one application for the BFF login flow with these settings:
 
-1. `marketplace-shell` (type: **User Agent**)
-2. `bff-api` (type: **API**)
-3. `profile-api` (type: **API**)
-
-Why both User Agent + API:
-
-- User Agent app is for browser login (interactive OIDC)
-- API apps provide backend resource audiences validated by services
-
-## 2) User Agent App Settings
-
-Set in the `marketplace-shell` app:
-
-- Application Type: `User Agent`
+- Type: `Web`
 - Response Type: `Code`
 - Grant Type: `Authorization Code`
-- Authentication Method: `None`
+- Authentication Method: `Private Key JWT`
 - PKCE: enabled
+- Redirect URI: `http://localhost:8080/auth/callback`
+- Post logout redirect URI: `http://localhost:7000/`
 
-Redirect URIs:
+After saving the app:
 
-- Frontend callback: `http://localhost:7000/auth/callback`
-- Postman callback: `https://oauth.pstmn.io/v1/callback`
+1. open the `KEYS` section
+2. create a new key
+3. download or copy the private key
+4. copy the `Client ID`
+5. copy the `Key ID`
 
-Post logout redirect URI:
+## 2) BFF Environment
 
-- `http://localhost:7000/`
-
-Note:
-
-- For localhost + http, enable development mode in redirect settings.
-- Redirect URI matching is exact. The value sent by client must be present in ZITADEL with the same scheme/host/path (including trailing slash behavior).
-- If you test both frontend and Postman, add both redirect URIs in the same User Agent app.
-
-## 3) Backend Env Mapping
-
-### BFF (`backends/bff/.env`)
+Set `backends/bff/.env` like this:
 
 ```env
+PORT=8080
+
 OIDC_ISSUER_URL=https://<your-zitadel-domain>
-OIDC_AUDIENCE=bff-api
+OIDC_CLIENT_ID=<client-id>
+OIDC_TOKEN_AUTH_METHOD=private_key_jwt
+OIDC_PRIVATE_KEY_ID=<key-id>
+OIDC_PRIVATE_KEY=-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----
+OIDC_REDIRECT_URL=http://localhost:8080/auth/callback
+OIDC_POST_LOGOUT_REDIRECT_URL=http://localhost:7000/
+OIDC_STATE_SIGNING_SECRET=<long-random-secret>
+
+SESSION_IDLE_TTL=30m
+SESSION_ABSOLUTE_TTL=24h
+SESSION_COOKIE_SECURE=false
+DEFAULT_RETURN_TO=http://localhost:7000/listings
+
+ALLOWED_ORIGINS=http://localhost:7000,http://localhost:7001,http://localhost:7002,http://localhost:7003
+
+REDIS_ADDR=localhost:6379
+
 PROFILE_SERVICE_BASE_URL=http://localhost:8081
+INTERNAL_JWT_ISSUER=bff
+INTERNAL_JWT_SECRET=<long-random-secret>
+
+HTTP_CLIENT_TIMEOUT=5s
 ```
 
-### profile-service (`backends/profile-service/.env`)
+Notes:
+
+- `OIDC_PRIVATE_KEY` must be a single-line env value with `\n` escapes
+- copy the full key including `BEGIN` and `END`
+- for plain local HTTP, use `SESSION_COOKIE_SECURE=false`
+- for HTTPS environments, set `SESSION_COOKIE_SECURE=true`
+
+### Generate `OIDC_STATE_SIGNING_SECRET`
+
+Use this command:
+
+```bash
+openssl rand -base64 48 | tr '+/' '-_' | tr -d '\n'
+```
+
+## 3) Profile-service Environment
+
+Set `backends/profile-service/.env` like this:
 
 ```env
-OIDC_ISSUER_URL=https://<your-zitadel-domain>
-OIDC_AUDIENCE=profile-api
+PORT=8081
+
+AUTH_MODE=internal
+INTERNAL_JWT_ISSUER=bff
+INTERNAL_JWT_AUDIENCE=profile-service
+INTERNAL_JWT_SECRET=<same-as-bff>
 ```
 
-Current implementation note:
+`INTERNAL_JWT_SECRET` must be the exact same value in:
 
-- BFF forwards the same user token to profile-service.
-- For quick local testing, use the same audience in both services, or configure token audiences so both services can validate.
+- `backends/bff/.env`
+- `backends/profile-service/.env`
 
-## 4) Postman: Get Access Token (Auth Code + PKCE)
+This secret is different from `OIDC_STATE_SIGNING_SECRET`.
 
-In Postman request Authorization tab:
+- `OIDC_STATE_SIGNING_SECRET` protects the browser login flow in the BFF
+- `INTERNAL_JWT_SECRET` is used when the BFF signs fallback internal JWTs for backend-to-backend calls
 
-- Type: `OAuth 2.0`
-- Grant Type: `Authorization Code (With PKCE)`
-- Auth URL: `https://<your-zitadel-domain>/oauth/v2/authorize`
-- Access Token URL: `https://<your-zitadel-domain>/oauth/v2/token`
-- Client ID: `<marketplace-shell-client-id>`
-- Callback URL: `https://oauth.pstmn.io/v1/callback`
-- Code Challenge Method: `S256`
-- Client Authentication: `Send client credentials in body` = off (public client)
-- Scope: `openid profile email`
-
-Then:
-
-1. Click `Get New Access Token`
-2. Complete login in browser
-3. Click `Use Token`
-4. Call BFF endpoint:
-
-```http
-GET http://localhost:8080/api/v1/account/me
-Authorization: Bearer <access_token>
-```
-
-Important:
-
-- The Postman callback URL must be configured in ZITADEL `Redirect Settings`.
-- If you instead use `http://localhost:7000/auth/callback` in Postman, that exact value must be configured in ZITADEL as well.
-
-## 5) Frontend Login (App Shell)
-
-Recommended: use `oidc-client-ts` in `frontends/app-shell`.
-
-Install:
+You can generate `INTERNAL_JWT_SECRET` with:
 
 ```bash
-cd frontends/app-shell
-npm i oidc-client-ts
+openssl rand -base64 48 | tr '+/' '-_' | tr -d '\n'
 ```
 
-Example config:
+## 4) What Happens During Login
 
-```ts
-import { UserManager } from 'oidc-client-ts'
+1. Shell or MFE redirects user to `GET /auth/login` on the BFF.
+2. BFF creates signed login state and PKCE cookies, then redirects to ZITADEL.
+3. User logs in on ZITADEL.
+4. ZITADEL redirects back to `http://localhost:8080/auth/callback`.
+5. BFF validates state, exchanges the code, creates a Redis-backed session, and sets:
+   - `__Host-sid`
+   - `csrf`
+6. Browser then calls BFF APIs using cookies only.
 
-export const oidc = new UserManager({
-  authority: 'https://<your-zitadel-domain>',
-  client_id: '<marketplace-shell-client-id>',
-  redirect_uri: 'http://localhost:7000/auth/callback',
-  post_logout_redirect_uri: 'http://localhost:7000/',
-  response_type: 'code',
-  scope: 'openid profile email',
-})
-```
+## 5) Local Verification
 
-Typical usage:
+1. Start Redis, `profile-service`, and `bff`.
+2. Open the shell app at `http://localhost:7000`.
+3. Trigger login.
+4. Complete login in ZITADEL.
+5. Confirm the browser has:
+   - `__Host-sid`
+   - `csrf`
+6. Confirm `GET /api/v1/account/me` returns `200`.
 
-- Login: `oidc.signinRedirect()`
-- Callback route `/auth/callback`: `oidc.signinRedirectCallback()`
-- Logout: `oidc.signoutRedirect()`
-- Attach token to API calls: `Authorization: Bearer <token>`
+## 6) Common Problems
 
-## 6) Manual PKCE/Auth Code Flow (Debug)
-
-Use this when debugging auth without Postman/frontend libraries.
-
-### Generate PKCE values
-
-```bash
-# code_verifier
-VERIFIER=$(openssl rand -base64 64 | tr -d '=+/' | cut -c1-96)
-
-# code_challenge (S256)
-CHALLENGE=$(printf '%s' "$VERIFIER" | openssl dgst -binary -sha256 | openssl base64 -A | tr '+/' '-_' | tr -d '=')
-
-echo "$VERIFIER"
-echo "$CHALLENGE"
-```
-
-### Build authorize URL
-
-Open this URL in a browser:
-
-```text
-https://<your-zitadel-domain>/oauth/v2/authorize?
-client_id=<marketplace-shell-client-id>&
-response_type=code&
-redirect_uri=http%3A%2F%2Flocalhost%3A7000%2Fauth%2Fcallback&
-scope=openid%20profile%20email&
-code_challenge=<CHALLENGE>&
-code_challenge_method=S256
-```
-
-After login, copy `code=...` from callback URL.
-
-### Exchange code for token
-
-```bash
-curl -X POST "https://<your-zitadel-domain>/oauth/v2/token" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  --data-urlencode "grant_type=authorization_code" \
-  --data-urlencode "client_id=<marketplace-shell-client-id>" \
-  --data-urlencode "code=<authorization_code>" \
-  --data-urlencode "redirect_uri=http://localhost:7000/auth/callback" \
-  --data-urlencode "code_verifier=$VERIFIER"
-```
-
-## 7) Sanity Checks
-
-1. `make dev-backends`
-2. `GET http://localhost:8080/healthz` returns 200
-3. Protected route without token returns 401
-4. Protected route with valid token returns profile payload
+- Redirect URI in ZITADEL does not exactly match `OIDC_REDIRECT_URL`
+- Post logout redirect URI does not exactly match `OIDC_POST_LOGOUT_REDIRECT_URL`
+- `OIDC_PRIVATE_KEY_ID` does not match the key created in ZITADEL
+- `OIDC_PRIVATE_KEY` is pasted without `\n` escapes
+- `SESSION_COOKIE_SECURE=true` while testing on plain `http://localhost`
+- `INTERNAL_JWT_SECRET` differs between BFF and `profile-service`

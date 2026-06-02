@@ -57,22 +57,32 @@ func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
 		OIDCIssuerURL:             oidcServerURL,
 		OIDCClientID:              "client",
 		OIDCClientSecret:          "secret",
+		OIDCTokenAuthMethod:       "client_secret_post",
 		OIDCRedirectURL:           "http://localhost:8080/auth/callback",
 		OIDCPostLogoutRedirectURL: "http://localhost:7000/",
 		OIDCScope:                 "openid profile email",
+		OIDCStateSigningSecret:    "oidc-state-secret",
 	}
 
 	store := session.NewMemoryStore()
 	sessionManager := session.NewManager(store, cfg.SessionIdleTTL, cfg.SessionAbsoluteTTL)
-	oidc := oidcclient.New(
+	oidc, err := oidcclient.New(
 		cfg.OIDCIssuerURL,
 		cfg.OIDCClientID,
 		cfg.OIDCClientSecret,
 		cfg.OIDCRedirectURL,
 		cfg.OIDCPostLogoutRedirectURL,
 		cfg.OIDCScope,
+		cfg.OIDCTokenAuthMethod,
+		cfg.OIDCPrivateKey,
+		cfg.OIDCPrivateKeyID,
+		cfg.OIDCStateSigningSecret,
+		cfg.SessionCookieSecure,
 		http.DefaultClient,
 	)
+	if err != nil {
+		panic(err)
+	}
 
 	return Dependencies{
 		Config:         cfg,
@@ -153,6 +163,9 @@ func TestAuthCallbackSetsCookiesAndRedirects(t *testing.T) {
 	}
 
 	callbackReq := httptest.NewRequest(http.MethodGet, "/auth/callback?code=test-code&state="+url.QueryEscape(state), nil)
+	for _, cookie := range loginRec.Result().Cookies() {
+		callbackReq.AddCookie(cookie)
+	}
 	callbackRec := httptest.NewRecorder()
 	router.ServeHTTP(callbackRec, callbackReq)
 

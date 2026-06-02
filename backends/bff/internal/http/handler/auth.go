@@ -50,14 +50,22 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		c.Error(httpcore.NewAPIError(http.StatusInternalServerError, "state_sign_error", "failed to initialize auth flow"))
 		return
 	}
-	c.Redirect(http.StatusFound, h.oidcClient.AuthorizationURL(state))
+	if err := h.oidcClient.BeginAuthorization(c.Writer, c.Request, state); err != nil {
+		c.Error(httpcore.NewAPIError(http.StatusInternalServerError, "auth_redirect_failed", "failed to initialize auth redirect"))
+		return
+	}
 }
 
 func (h *AuthHandler) Callback(c *gin.Context) {
 	code := strings.TrimSpace(c.Query("code"))
-	state := strings.TrimSpace(c.Query("state"))
-	if code == "" || state == "" {
-		c.Error(httpcore.NewAPIError(http.StatusBadRequest, "invalid_callback", "missing code or state"))
+	if code == "" {
+		c.Error(httpcore.NewAPIError(http.StatusBadRequest, "invalid_callback", "missing code"))
+		return
+	}
+
+	state, err := h.oidcClient.ReadState(c.Writer, c.Request)
+	if err != nil {
+		c.Error(httpcore.NewAPIError(http.StatusBadRequest, "invalid_state", "invalid login state"))
 		return
 	}
 
@@ -67,7 +75,7 @@ func (h *AuthHandler) Callback(c *gin.Context) {
 		return
 	}
 
-	tokens, err := h.oidcClient.ExchangeCode(c.Request.Context(), code)
+	tokens, err := h.oidcClient.ExchangeCodeWithPKCE(c.Request.Context(), c.Writer, c.Request, code)
 	if err != nil {
 		c.Error(httpcore.NewAPIError(http.StatusUnauthorized, "token_exchange_failed", "failed to exchange authorization code"))
 		return

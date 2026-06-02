@@ -2,14 +2,29 @@ package oidcclient
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/transport/httpx"
+	"github.com/go-jose/go-jose/v4"
+	zitadelclient "github.com/zitadel/oidc/v3/pkg/client"
+	"github.com/zitadel/oidc/v3/pkg/client/rp"
+	httphelper "github.com/zitadel/oidc/v3/pkg/http"
+	"github.com/zitadel/oidc/v3/pkg/oidc"
+	"golang.org/x/oauth2"
+)
+
+const (
+	stateCookieName              = "state"
+	pkceCookieName               = "pkce"
+	TokenAuthMethodSecretPost    = "client_secret_post"
+	TokenAuthMethodPrivateKeyJWT = "private_key_jwt"
 )
 
 type Client struct {
@@ -19,7 +34,11 @@ type Client struct {
 	redirectURL           string
 	postLogoutRedirectURL string
 	scope                 string
+	tokenAuthMethod       string
 	httpClient            *http.Client
+	cookieHandler         *httphelper.CookieHandler
+	relyingParty          rp.RelyingParty
+	privateJWTSigner      jose.Signer
 }
 
 type TokenSet struct {
@@ -43,10 +62,68 @@ type tokenResponse struct {
 	ErrorDescription string `json:"error_description"`
 }
 
-func New(issuerURL string, clientID string, clientSecret string, redirectURL string, postLogoutRedirectURL string, scope string, httpClient *http.Client) *Client {
+func New(
+	issuerURL string,
+	clientID string,
+	clientSecret string,
+	redirectURL string,
+	postLogoutRedirectURL string,
+	scope string,
+	tokenAuthMethod string,
+	privateKeyPEM string,
+	privateKeyID string,
+	stateSecret string,
+	cookieSecure bool,
+	httpClient *http.Client,
+) (*Client, error) {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
+	method := strings.TrimSpace(tokenAuthMethod)
+	if method == "" {
+		method = TokenAuthMethodSecretPost
+	}
+	if method != TokenAuthMethodSecretPost && method != TokenAuthMethodPrivateKeyJWT {
+		return nil, fmt.Errorf("unsupported oidc token auth method: %s", method)
+	}
+	var signer jose.Signer
+	if method == TokenAuthMethodPrivateKeyJWT {
+		privateKeyPEM = normalizePrivateKey(privateKeyPEM)
+		if strings.TrimSpace(privateKeyPEM) == "" || strings.TrimSpace(privateKeyID) == "" {
+			return nil, fmt.Errorf("private_key_jwt requires key and key id")
+		}
+		var err error
+		signer, err = zitadelclient.NewSignerFromPrivateKeyByte([]byte(privateKeyPEM), strings.TrimSpace(privateKeyID))
+		if err != nil {
+			return nil, fmt.Errorf("create private_key_jwt signer: %w", err)
+		}
+	}
+
+	hashKey, blockKey := deriveCookieKeys(stateSecret)
+	cookieOpts := make([]httphelper.CookieHandlerOpt, 0, 1)
+	if !cookieSecure {
+		cookieOpts = append(cookieOpts, httphelper.WithUnsecure())
+	}
+	cookieHandler := httphelper.NewCookieHandler(hashKey, blockKey, cookieOpts...)
+	oauthConfig := &oauth2.Config{
+		ClientID:     strings.TrimSpace(clientID),
+		ClientSecret: strings.TrimSpace(clientSecret),
+		RedirectURL:  strings.TrimSpace(redirectURL),
+		Scopes:       strings.Fields(strings.TrimSpace(scope)),
+		Endpoint: oauth2.Endpoint{
+			AuthURL:  strings.TrimRight(issuerURL, "/") + "/oauth/v2/authorize",
+			TokenURL: strings.TrimRight(issuerURL, "/") + "/oauth/v2/token",
+		},
+	}
+	relyingParty, err := rp.NewRelyingPartyOAuth(
+		oauthConfig,
+		rp.WithPKCE(cookieHandler),
+		rp.WithHTTPClient(httpClient),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("configure oidc relying party: %w", err)
+	}
+
 	return &Client{
 		issuerURL:             strings.TrimRight(issuerURL, "/"),
 		clientID:              strings.TrimSpace(clientID),
@@ -54,18 +131,29 @@ func New(issuerURL string, clientID string, clientSecret string, redirectURL str
 		redirectURL:           strings.TrimSpace(redirectURL),
 		postLogoutRedirectURL: strings.TrimSpace(postLogoutRedirectURL),
 		scope:                 strings.TrimSpace(scope),
+		tokenAuthMethod:       method,
 		httpClient:            httpClient,
-	}
+		cookieHandler:         cookieHandler,
+		relyingParty:          relyingParty,
+		privateJWTSigner:      signer,
+	}, nil
 }
 
-func (c *Client) AuthorizationURL(state string) string {
-	values := url.Values{}
-	values.Set("response_type", "code")
-	values.Set("client_id", c.clientID)
-	values.Set("redirect_uri", c.redirectURL)
-	values.Set("scope", c.scope)
-	values.Set("state", state)
-	return c.issuerURL + "/oauth/v2/authorize?" + values.Encode()
+func (c *Client) BeginAuthorization(w http.ResponseWriter, r *http.Request, state string) error {
+	if strings.TrimSpace(state) == "" {
+		return fmt.Errorf("state must not be empty")
+	}
+	rp.AuthURLHandler(func() string { return state }, c.relyingParty)(w, r)
+	return nil
+}
+
+func (c *Client) ReadState(w http.ResponseWriter, r *http.Request) (string, error) {
+	state, err := c.cookieHandler.CheckQueryCookie(r, stateCookieName)
+	if err != nil {
+		return "", err
+	}
+	c.cookieHandler.DeleteCookie(w, stateCookieName)
+	return state, nil
 }
 
 func (c *Client) RPLogoutURL(idTokenHint string) string {
@@ -78,12 +166,29 @@ func (c *Client) RPLogoutURL(idTokenHint string) string {
 }
 
 func (c *Client) ExchangeCode(ctx context.Context, code string) (TokenSet, error) {
+	return c.exchangeCode(ctx, code, "")
+}
+
+func (c *Client) ExchangeCodeWithPKCE(ctx context.Context, w http.ResponseWriter, r *http.Request, code string) (TokenSet, error) {
+	verifier, err := c.cookieHandler.CheckCookie(r, pkceCookieName)
+	if err != nil {
+		return TokenSet{}, fmt.Errorf("read pkce verifier: %w", err)
+	}
+	c.cookieHandler.DeleteCookie(w, pkceCookieName)
+	return c.exchangeCode(ctx, code, verifier)
+}
+
+func (c *Client) exchangeCode(ctx context.Context, code string, codeVerifier string) (TokenSet, error) {
 	form := url.Values{}
 	form.Set("grant_type", "authorization_code")
 	form.Set("code", code)
 	form.Set("redirect_uri", c.redirectURL)
-	form.Set("client_id", c.clientID)
-	form.Set("client_secret", c.clientSecret)
+	if err := c.applyClientAuth(form); err != nil {
+		return TokenSet{}, err
+	}
+	if strings.TrimSpace(codeVerifier) != "" {
+		form.Set("code_verifier", codeVerifier)
+	}
 	return c.fetchToken(ctx, form)
 }
 
@@ -91,8 +196,9 @@ func (c *Client) Refresh(ctx context.Context, refreshToken string) (TokenSet, er
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", refreshToken)
-	form.Set("client_id", c.clientID)
-	form.Set("client_secret", c.clientSecret)
+	if err := c.applyClientAuth(form); err != nil {
+		return TokenSet{}, err
+	}
 	return c.fetchToken(ctx, form)
 }
 
@@ -103,8 +209,9 @@ func (c *Client) TokenExchange(ctx context.Context, subjectToken string, audienc
 	form.Set("subject_token_type", "urn:ietf:params:oauth:token-type:access_token")
 	form.Set("requested_token_type", "urn:ietf:params:oauth:token-type:access_token")
 	form.Set("audience", audience)
-	form.Set("client_id", c.clientID)
-	form.Set("client_secret", c.clientSecret)
+	if err := c.applyClientAuth(form); err != nil {
+		return TokenSet{}, err
+	}
 	return c.fetchToken(ctx, form)
 }
 
@@ -162,4 +269,45 @@ func parseJWTClaims(token string) (map[string]any, error) {
 		return nil, fmt.Errorf("decode jwt claims: %w", err)
 	}
 	return claims, nil
+}
+
+func deriveCookieKeys(secret string) ([]byte, []byte) {
+	hashKey := sha256.Sum256([]byte("oidc-state-hash:" + strings.TrimSpace(secret)))
+	blockKey := sha256.Sum256([]byte("oidc-state-block:" + strings.TrimSpace(secret)))
+	return hashKey[:], blockKey[:]
+}
+
+func (c *Client) applyClientAuth(form url.Values) error {
+	form.Set("client_id", c.clientID)
+
+	switch c.tokenAuthMethod {
+	case TokenAuthMethodSecretPost:
+		if strings.TrimSpace(c.clientSecret) == "" {
+			return fmt.Errorf("missing client secret for client_secret_post")
+		}
+		form.Set("client_secret", c.clientSecret)
+		return nil
+	case TokenAuthMethodPrivateKeyJWT:
+		if c.privateJWTSigner == nil {
+			return fmt.Errorf("missing signer for private_key_jwt")
+		}
+		assertion, err := zitadelclient.SignedJWTProfileAssertion(
+			c.clientID,
+			[]string{c.issuerURL, c.issuerURL + "/oauth/v2/token"},
+			time.Hour,
+			c.privateJWTSigner,
+		)
+		if err != nil {
+			return fmt.Errorf("create client assertion: %w", err)
+		}
+		form.Set("client_assertion", assertion)
+		form.Set("client_assertion_type", oidc.ClientAssertionTypeJWTAssertion)
+		return nil
+	default:
+		return fmt.Errorf("unsupported token auth method: %s", c.tokenAuthMethod)
+	}
+}
+
+func normalizePrivateKey(raw string) string {
+	return strings.TrimSpace(strings.ReplaceAll(raw, "\\n", "\n"))
 }
