@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help check-env dev-profile dev-bff dev-chat dev-backends test-profile test-bff test-chat test-backends test-bff-race test-profile-race test-auth-race docker-backends-up docker-backends-down docker-backends-logs docker-backends-build
+.PHONY: help check-env dev-profile dev-bff dev-chat dev-backends dev-frontends test-profile test-bff test-chat test-backends test-bff-race test-profile-race test-auth-race docker-backends-up docker-backends-down docker-backends-logs docker-backends-build
 
 help:
 	@echo "Available targets:"
@@ -9,6 +9,7 @@ help:
 	@echo "  make dev-bff        Run bff (loads backends/bff/.env)"
 	@echo "  make dev-chat       Run chat-service (loads backends/chat-service/.env)"
 	@echo "  make dev-backends   Run profile-service, bff, and chat-service together"
+	@echo "  make dev-frontends  Run all five microfrontends concurrently"
 	@echo "  make test-profile   Run profile-service tests"
 	@echo "  make test-bff       Run bff tests"
 	@echo "  make test-chat      Run chat-service tests"
@@ -59,6 +60,9 @@ dev-backends: check-env
 	echo "bff pid=$$bff_pid"; \
 	echo "chat-service pid=$$chat_pid"; \
 	wait "$$profile_pid" "$$bff_pid" "$$chat_pid"
+
+dev-frontends:
+	@node run-frontends.js
 
 test-profile:
 	@cd backends/profile-service; \
