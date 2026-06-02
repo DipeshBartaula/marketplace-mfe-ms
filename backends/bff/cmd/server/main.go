@@ -28,15 +28,24 @@ func main() {
 	}
 
 	httpClient := &http.Client{Timeout: cfg.HTTPClientTimeout}
-	oidcClient := oidcclient.New(
+	oidcClient, err := oidcclient.New(
 		cfg.OIDCIssuerURL,
 		cfg.OIDCClientID,
 		cfg.OIDCClientSecret,
 		cfg.OIDCRedirectURL,
 		cfg.OIDCPostLogoutRedirectURL,
 		cfg.OIDCScope,
+		cfg.OIDCTokenAuthMethod,
+		cfg.OIDCPrivateKey,
+		cfg.OIDCPrivateKeyID,
+		cfg.OIDCStateSigningSecret,
+		cfg.SessionCookieSecure,
 		httpClient,
 	)
+	if err != nil {
+		logger.Error("failed to initialize oidc client", "error", err)
+		os.Exit(1)
+	}
 
 	redisClient := redis.NewClient(&redis.Options{
 		Addr:     cfg.RedisAddr,

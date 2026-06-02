@@ -10,7 +10,7 @@ func registerAuthRoutes(router *gin.Engine, deps Dependencies) {
 	authHandler := handler.NewAuthHandler(
 		deps.OIDCClient,
 		deps.SessionManager,
-		deps.Config.InternalJWTSecret,
+		deps.Config.OIDCStateSigningSecret,
 		deps.Config.DefaultReturnTo,
 		deps.Config.SessionCookieSecure,
 		deps.Config.SessionAbsoluteTTL,

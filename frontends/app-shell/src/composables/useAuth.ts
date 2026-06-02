@@ -14,6 +14,7 @@ const state = reactive<AuthState>({
   user: null,
   error: null,
 })
+let initializePromise: Promise<void> | null = null
 
 function setUser(user: AuthMeResponse | null) {
   state.user = user
@@ -29,17 +30,24 @@ function toMessage(error: unknown) {
 }
 
 async function initialize() {
-  state.isLoading = true
-  try {
-    const user = await fetchMe()
-    setUser(user)
-    state.error = null
-  } catch (error) {
-    state.error = toMessage(error)
-    setUser(null)
-  } finally {
-    state.isLoading = false
-  }
+  if (initializePromise) return initializePromise
+
+  initializePromise = (async () => {
+    state.isLoading = true
+    try {
+      const user = await fetchMe()
+      setUser(user)
+      state.error = null
+    } catch (error) {
+      state.error = toMessage(error)
+      setUser(null)
+    } finally {
+      state.isLoading = false
+      initializePromise = null
+    }
+  })()
+
+  return initializePromise
 }
 
 async function login() {
@@ -69,6 +77,7 @@ const displayName = computed(() => {
   return 'Account'
 })
 
+const email = computed(() => state.user?.email ?? '')
 const initials = computed(() => displayName.value.trim().charAt(0).toUpperCase() || 'U')
 
 export function useAuth() {
@@ -76,6 +85,7 @@ export function useAuth() {
     state: readonly(state),
     isConfigured: true,
     displayName,
+    email,
     initials,
     initialize,
     login,

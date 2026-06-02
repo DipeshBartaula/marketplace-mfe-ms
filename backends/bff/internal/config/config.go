@@ -9,27 +9,31 @@ import (
 )
 
 type Config struct {
-	Port                       string
-	OIDCIssuerURL              string
-	OIDCClientID               string
-	OIDCClientSecret           string
-	OIDCRedirectURL            string
-	OIDCPostLogoutRedirectURL  string
-	OIDCScope                  string
-	ProfileServiceBaseURL      string
-	ProfileServiceAudience     string
-	HTTPClientTimeout          time.Duration
-	SessionIdleTTL             time.Duration
-	SessionAbsoluteTTL         time.Duration
-	SessionCookieSecure        bool
-	AllowedOrigins             []string
-	RedisAddr                  string
-	RedisPassword              string
-	RedisDB                    int
-	InternalJWTIssuer          string
-	InternalJWTSecret          string
-	DefaultReturnTo            string
-	Version                    string
+	Port                      string
+	OIDCIssuerURL             string
+	OIDCClientID              string
+	OIDCClientSecret          string
+	OIDCTokenAuthMethod       string
+	OIDCPrivateKey            string
+	OIDCPrivateKeyID          string
+	OIDCRedirectURL           string
+	OIDCPostLogoutRedirectURL string
+	OIDCScope                 string
+	OIDCStateSigningSecret    string
+	ProfileServiceBaseURL     string
+	ProfileServiceAudience    string
+	HTTPClientTimeout         time.Duration
+	SessionIdleTTL            time.Duration
+	SessionAbsoluteTTL        time.Duration
+	SessionCookieSecure       bool
+	AllowedOrigins            []string
+	RedisAddr                 string
+	RedisPassword             string
+	RedisDB                   int
+	InternalJWTIssuer         string
+	InternalJWTSecret         string
+	DefaultReturnTo           string
+	Version                   string
 }
 
 func LoadFromEnv() (Config, error) {
@@ -38,9 +42,13 @@ func LoadFromEnv() (Config, error) {
 		OIDCIssuerURL:             strings.TrimSpace(os.Getenv("OIDC_ISSUER_URL")),
 		OIDCClientID:              strings.TrimSpace(os.Getenv("OIDC_CLIENT_ID")),
 		OIDCClientSecret:          strings.TrimSpace(os.Getenv("OIDC_CLIENT_SECRET")),
+		OIDCTokenAuthMethod:       getOrDefault("OIDC_TOKEN_AUTH_METHOD", "client_secret_post"),
+		OIDCPrivateKey:            normalizePrivateKeyEnv(strings.TrimSpace(os.Getenv("OIDC_PRIVATE_KEY"))),
+		OIDCPrivateKeyID:          strings.TrimSpace(os.Getenv("OIDC_PRIVATE_KEY_ID")),
 		OIDCRedirectURL:           strings.TrimSpace(os.Getenv("OIDC_REDIRECT_URL")),
 		OIDCPostLogoutRedirectURL: strings.TrimSpace(os.Getenv("OIDC_POST_LOGOUT_REDIRECT_URL")),
 		OIDCScope:                 getOrDefault("OIDC_SCOPE", "openid profile email"),
+		OIDCStateSigningSecret:    strings.TrimSpace(os.Getenv("OIDC_STATE_SIGNING_SECRET")),
 		ProfileServiceBaseURL:     strings.TrimSpace(os.Getenv("PROFILE_SERVICE_BASE_URL")),
 		ProfileServiceAudience:    getOrDefault("PROFILE_SERVICE_AUDIENCE", "profile-service"),
 		Version:                   getOrDefault("APP_VERSION", "dev"),
@@ -98,14 +106,14 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.OIDCClientID) == "" {
 		missing = append(missing, "OIDC_CLIENT_ID")
 	}
-	if strings.TrimSpace(c.OIDCClientSecret) == "" {
-		missing = append(missing, "OIDC_CLIENT_SECRET")
-	}
 	if strings.TrimSpace(c.OIDCRedirectURL) == "" {
 		missing = append(missing, "OIDC_REDIRECT_URL")
 	}
 	if strings.TrimSpace(c.OIDCPostLogoutRedirectURL) == "" {
 		missing = append(missing, "OIDC_POST_LOGOUT_REDIRECT_URL")
+	}
+	if strings.TrimSpace(c.OIDCStateSigningSecret) == "" {
+		missing = append(missing, "OIDC_STATE_SIGNING_SECRET")
 	}
 	if strings.TrimSpace(c.ProfileServiceBaseURL) == "" {
 		missing = append(missing, "PROFILE_SERVICE_BASE_URL")
@@ -119,6 +127,21 @@ func (c Config) Validate() error {
 
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required environment variables: %s", strings.Join(missing, ", "))
+	}
+	switch strings.TrimSpace(c.OIDCTokenAuthMethod) {
+	case "client_secret_post":
+		if strings.TrimSpace(c.OIDCClientSecret) == "" {
+			return fmt.Errorf("OIDC_CLIENT_SECRET is required when OIDC_TOKEN_AUTH_METHOD=client_secret_post")
+		}
+	case "private_key_jwt":
+		if strings.TrimSpace(c.OIDCPrivateKeyID) == "" {
+			return fmt.Errorf("OIDC_PRIVATE_KEY_ID is required when OIDC_TOKEN_AUTH_METHOD=private_key_jwt")
+		}
+		if strings.TrimSpace(c.OIDCPrivateKey) == "" {
+			return fmt.Errorf("OIDC_PRIVATE_KEY is required when OIDC_TOKEN_AUTH_METHOD=private_key_jwt")
+		}
+	default:
+		return fmt.Errorf("invalid OIDC_TOKEN_AUTH_METHOD: %s", c.OIDCTokenAuthMethod)
 	}
 	if c.HTTPClientTimeout <= 0 {
 		return fmt.Errorf("HTTP_CLIENT_TIMEOUT must be greater than 0")
@@ -166,4 +189,9 @@ func getOrDefault(key string, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func normalizePrivateKeyEnv(raw string) string {
+	normalized := strings.ReplaceAll(raw, "\\n", "\n")
+	return strings.TrimSpace(normalized)
 }
