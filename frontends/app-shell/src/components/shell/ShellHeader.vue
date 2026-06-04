@@ -32,7 +32,7 @@ const authButtonText = computed(() => {
 })
 
 const profileEmail = computed(() => {
-  const maybeEmail = auth.state.user?.profile.email
+  const maybeEmail = auth.state.user?.email
   return typeof maybeEmail === 'string' && maybeEmail.length > 0 ? maybeEmail : ''
 })
 
@@ -128,4 +128,3 @@ function toggleThemeMode() {
     </div>
   </header>
 </template>
-

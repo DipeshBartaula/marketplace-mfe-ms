@@ -57,11 +57,6 @@ paths:
           schema:
             type: string
           required: true
-        - in: query
-          name: state
-          schema:
-            type: string
-          required: true
       responses:
         '302':
           description: Session established and redirect to app route

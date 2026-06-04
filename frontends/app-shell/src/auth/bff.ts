@@ -18,6 +18,17 @@ function withBase(path: string) {
   return `${bffBaseUrl}${path}`
 }
 
+function toAbsoluteReturnTo(returnTo: string) {
+  const next = returnTo.trim()
+  if (next.length === 0) {
+    return `${window.location.origin}/listings`
+  }
+  if (/^https?:\/\//i.test(next)) {
+    return next
+  }
+  return `${window.location.origin}${next.startsWith('/') ? next : `/${next}`}`
+}
+
 export async function fetchMe(): Promise<AuthMeResponse | null> {
   const response = await fetch(withBase('/api/v1/account/me'), {
     method: 'GET',
@@ -34,7 +45,7 @@ export async function fetchMe(): Promise<AuthMeResponse | null> {
 }
 
 export function loginWithRedirect(returnTo: string) {
-  const next = returnTo || '/listings'
+  const next = toAbsoluteReturnTo(returnTo)
   window.location.href = withBase(`/auth/login?returnTo=${encodeURIComponent(next)}`)
 }
 

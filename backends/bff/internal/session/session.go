@@ -14,6 +14,7 @@ type Record struct {
 	ID           string    `json:"id"`
 	Subject      string    `json:"subject"`
 	Email        string    `json:"email"`
+	DisplayName  string    `json:"displayName"`
 	Scope        string    `json:"scope"`
 	AccessToken  string    `json:"accessToken"`
 	RefreshToken string    `json:"refreshToken"`
@@ -46,12 +47,13 @@ func NewManager(store Store, idleTTL time.Duration, absoluteTTL time.Duration) *
 	}
 }
 
-func (m *Manager) Create(ctx context.Context, subject string, email string, scope string, accessToken string, refreshToken string, idToken string) (Record, error) {
+func (m *Manager) Create(ctx context.Context, subject string, email string, displayName string, scope string, accessToken string, refreshToken string, idToken string) (Record, error) {
 	now := m.now().UTC()
 	record := Record{
 		ID:           randomToken(32),
 		Subject:      subject,
 		Email:        email,
+		DisplayName:  displayName,
 		Scope:        scope,
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,

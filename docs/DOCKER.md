@@ -22,8 +22,12 @@ cp backends/bff/.env.example backends/bff/.env
 2. Set required values:
 
 - `backends/bff/.env`:
-  - `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`
+  - `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`
   - `OIDC_REDIRECT_URL`, `OIDC_POST_LOGOUT_REDIRECT_URL`
+  - `OIDC_STATE_SIGNING_SECRET`
+  - `OIDC_TOKEN_AUTH_METHOD`:
+    - `client_secret_post`: set `OIDC_CLIENT_SECRET`
+    - `private_key_jwt`: set `OIDC_PRIVATE_KEY_ID` and `OIDC_PRIVATE_KEY`
   - `INTERNAL_JWT_SECRET`
 - `backends/profile-service/.env`:
   - `AUTH_MODE=internal`
