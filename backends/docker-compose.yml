@@ -29,8 +29,6 @@ services:
     build:
       context: ./listing-service
       dockerfile: Dockerfile
-    env_file:
-      - ./listing-service/.env
     ports:
       - "8000:8000"
     volumes:
