@@ -1,40 +1,69 @@
 from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Optional, List
+from app.models.listing import ConditionEnum
 
+
+class Category(BaseModel):
+    id: int
+    name: str
+
+    class Config:
+        from_attributes = True
+
+class Material(BaseModel):
+    id: int
+    name: str
+
+    class Config:
+        from_attributes = True
+
+class Image(BaseModel):
+    id: int
+    url: str
+
+    class Config:
+        from_attributes = True
 
 class ListingBase(BaseModel):
     title: str
-    category: str
+    category_id: int
     price: float
-    condition: str
+    condition: ConditionEnum
     description: str
     location: str
-    material: str
-    images: List[str] = []
+    material_id: int
     
     badge: Optional[str] = None
     badgePosition: Optional[str] = None
+    colour: Optional[str] = None
 
 class ListingCreate(ListingBase):
-    seller_zitadel_id: str
+    seller: str
+    image_urls: List[str] = []
 
 class ListingUpdate(BaseModel):
     title: Optional[str] = None
-    category: Optional[str] = None
+    category_id: Optional[int] = None
     price: Optional[float] = None
-    condition: Optional[str] = None
+    condition: Optional[ConditionEnum] = None
     description: Optional[str] = None
     location: Optional[str] = None
-    material: Optional[str] = None
-    images: Optional[List[str]] = None
+    material_id: Optional[int] = None
+    image_urls: Optional[List[str]] = None
     badge: Optional[str] = None
     badgePosition: Optional[str] = None
+    colour: Optional[str] = None
 
 class Listing(ListingBase):
+    category: Category
+    material: Material
+    images: List[Image]
     id: str
     listedDate: datetime
-    seller_zitadel_id: str
+    seller: str
+    deleted_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -42,10 +71,11 @@ class Listing(ListingBase):
 class ListingPreview(BaseModel):
     id: str
     title: str
-    category: str
-    material: str
+    category: Category
+    material: Material
     price: float
     image: str
     badge: Optional[str] = None
     badgePosition: Optional[str] = None
+    colour: Optional[str] = None
 

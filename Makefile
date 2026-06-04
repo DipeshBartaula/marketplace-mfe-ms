@@ -58,9 +58,6 @@ dev-backends: check-env
 	echo "bff pid=$$bff_pid"; \
 	wait "$$profile_pid" "$$listing_pid" "$$bff_pid"
 
-dev-frontends:
-	@node run-frontends.js
-
 test-profile:
 	@cd backends/profile-service; \
 	go test ./...
