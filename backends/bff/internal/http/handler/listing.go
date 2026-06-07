@@ -10,73 +10,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type ListingPreviewDTO struct {
-	ID            string  `json:"id"`
-	SellerID      string  `json:"sellerId"`
-	Title         string  `json:"title"`
-	Category      string  `json:"category"`
-	Material      string  `json:"material"`
-	Price         float64 `json:"price"`
-	Image         string  `json:"image"`
-	Badge         *string `json:"badge,omitempty"`
-	BadgePosition *string `json:"badgePosition,omitempty"`
-	ListedDate    string  `json:"listedDate"`
-	UpdatedAt     *string `json:"updated_at,omitempty"`
-	DeletedAt     *string `json:"deleted_at,omitempty"`
-}
-
-type ListingDTO struct {
-	ID          string   `json:"id"`
-	Category    string   `json:"category"`
-	Material    string   `json:"material"`
-	Title       string   `json:"title"`
-	Price       float64  `json:"price"`
-	Condition   string   `json:"condition"`
-	Description string   `json:"description,omitempty"`
-	Location    string   `json:"location"`
-	ListedDate  string   `json:"listedDate"`
-	Images      []string `json:"images"`
-	Seller      string   `json:"seller"`
-	UpdatedAt   *string  `json:"updated_at,omitempty"`
-	DeletedAt   *string  `json:"deleted_at,omitempty"`
-}
-
 type ListingHandler struct {
 	listingClient listing.Client
 }
 
 func NewListingHandler(listingClient listing.Client) *ListingHandler {
 	return &ListingHandler{listingClient: listingClient}
-}
-
-func mapToListingDTO(lst listing.Listing) ListingDTO {
-	images := make([]string, 0, len(lst.Images))
-	for _, img := range lst.Images {
-		images = append(images, img.URL)
-	}
-
-	return ListingDTO{
-		ID:          lst.ID,
-		Category:    lst.Category.Name,
-		Material:    lst.Material.Name,
-		Title:       lst.Title,
-		Price:       lst.Price,
-		Condition:   lst.Condition,
-		Description: lst.Description,
-		Location:    lst.Location,
-		ListedDate:  lst.ListedDate,
-		Images:      images,
-		Seller:      lst.Seller,
-		UpdatedAt:   lst.UpdatedAt,
-		DeletedAt:   lst.DeletedAt,
-	}
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }
 
 func (h *ListingHandler) GetListings(c *gin.Context) {
@@ -92,73 +31,7 @@ func (h *ListingHandler) GetListings(c *gin.Context) {
 		return
 	}
 
-	previews := make([]ListingPreviewDTO, 0, len(listings))
-	for _, l := range listings {
-		img := ""
-		if len(l.Images) > 0 {
-			img = l.Images[0].URL
-		}
-		previews = append(previews, ListingPreviewDTO{
-			ID:            l.ID,
-			SellerID:      l.Seller,
-			Title:         l.Title,
-			Category:      l.Category.Name,
-			Material:      l.Material.Name,
-			Price:         l.Price,
-			Image:         img,
-			Badge:         l.Badge,
-			BadgePosition: l.BadgePosition,
-			ListedDate:    l.ListedDate,
-			UpdatedAt:     l.UpdatedAt,
-			DeletedAt:     l.DeletedAt,
-		})
-	}
-
-	c.JSON(http.StatusOK, previews)
-}
-
-func (h *ListingHandler) GetMyListings(c *gin.Context) {
-	claims, ok := auth.ClaimsFromContext(c.Request.Context())
-	if !ok {
-		c.Error(httpcore.NewAPIError(http.StatusUnauthorized, "unauthorized", "missing auth claims"))
-		return
-	}
-
-	skipStr := c.DefaultQuery("skip", "0")
-	limitStr := c.DefaultQuery("limit", "100")
-
-	skip, _ := strconv.Atoi(skipStr)
-	limit, _ := strconv.Atoi(limitStr)
-
-	listings, err := h.listingClient.GetMyListings(c.Request.Context(), claims, skip, limit)
-	if err != nil {
-		c.Error(err)
-		return
-	}
-
-	previews := make([]ListingPreviewDTO, 0, len(listings))
-	for _, l := range listings {
-		img := ""
-		if len(l.Images) > 0 {
-			img = l.Images[0].URL
-		}
-		previews = append(previews, ListingPreviewDTO{
-			ID:            l.ID,
-			SellerID:      l.Seller,
-			Title:         l.Title,
-			Category:      l.Category.Name,
-			Material:      l.Material.Name,
-			Price:         l.Price,
-			Image:         img,
-			Badge:         l.Badge,
-			BadgePosition: l.BadgePosition,
-			ListedDate:    l.ListedDate,
-			UpdatedAt:     l.UpdatedAt,
-			DeletedAt:     l.DeletedAt,
-		})
-	}
-
-	c.JSON(http.StatusOK, previews)
+	c.JSON(http.StatusOK, listings)
 }
 
 func (h *ListingHandler) GetListing(c *gin.Context) {
@@ -174,7 +47,7 @@ func (h *ListingHandler) GetListing(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, mapToListingDTO(lst))
+	c.JSON(http.StatusOK, lst)
 }
 
 func (h *ListingHandler) CreateListing(c *gin.Context) {
@@ -219,7 +92,7 @@ func (h *ListingHandler) CreateListing(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, mapToListingDTO(lst))
+	c.JSON(http.StatusCreated, lst)
 }
 
 func (h *ListingHandler) UpdateListing(c *gin.Context) {
@@ -270,7 +143,7 @@ func (h *ListingHandler) UpdateListing(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, mapToListingDTO(lst))
+	c.JSON(http.StatusOK, lst)
 }
 
 func (h *ListingHandler) DeleteListing(c *gin.Context) {
@@ -292,23 +165,5 @@ func (h *ListingHandler) DeleteListing(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, mapToListingDTO(lst))
-}
-
-func (h *ListingHandler) GetCategories(c *gin.Context) {
-	categories, err := h.listingClient.GetCategories(c.Request.Context())
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch categories"})
-		return
-	}
-	c.JSON(http.StatusOK, categories)
-}
-
-func (h *ListingHandler) GetMaterials(c *gin.Context) {
-	materials, err := h.listingClient.GetMaterials(c.Request.Context())
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch materials"})
-		return
-	}
-	c.JSON(http.StatusOK, materials)
+	c.JSON(http.StatusOK, lst)
 }
