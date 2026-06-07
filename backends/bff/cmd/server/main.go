@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/downstream"
@@ -69,12 +70,14 @@ func main() {
 	)
 
 	profileClient := profile.NewHTTPClient(cfg.ProfileServiceBaseURL, cfg.ProfileServiceAudience, tokenProvider, httpClient)
+	listingClient := listing.NewHTTPClient(cfg.ListingServiceBaseURL, "listing-service", tokenProvider, httpClient)
 
 	router := httpserver.NewRouter(httpserver.Dependencies{
 		Config:         cfg,
 		Logger:         logger,
 		SessionManager: sessionManager,
 		ProfileClient:  profileClient,
+		ListingClient:  listingClient,
 		OIDCClient:     oidcClient,
 	})
 

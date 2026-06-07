@@ -3,6 +3,7 @@ package router
 import (
 	"log/slog"
 
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
 	httpcore "example.com/microfrontends-and-microservices/backends/bff/internal/http"
@@ -16,6 +17,7 @@ type Dependencies struct {
 	Logger         *slog.Logger
 	SessionManager *session.Manager
 	ProfileClient  profile.Client
+	ListingClient  listing.Client
 	OIDCClient     *oidcclient.Client
 }
 
@@ -32,6 +34,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	registerHealthRoutes(router, deps.Config)
 	registerAuthRoutes(router, deps)
 	registerAccountRoutes(router, deps.SessionManager, deps.ProfileClient)
+	registerListingRoutes(router, deps.SessionManager, deps.ListingClient)
 
 	return router
 }
