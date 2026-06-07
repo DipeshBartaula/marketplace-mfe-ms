@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+echo "Applying database migrations..."
+alembic upgrade head
+
 echo "Checking and seeding database..."
 python seed.py
 
