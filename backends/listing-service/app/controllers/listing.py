@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.schemas.listing import Listing, ListingCreate, ListingUpdate
 from app.core.database import get_db
 from app.services.listing import ListingService
+from app.core.auth import get_current_user_id
 
 router = APIRouter(
     prefix="/listings",
@@ -18,10 +19,13 @@ listing_service = ListingService()
 def create_listing(
     listing_data: str = Form(...),
     images: List[UploadFile] = File(default=[]),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id)
 ):
     try:
         listing_dict = json.loads(listing_data)
+        # Assign the seller from the authenticated token before validation
+        listing_dict["seller"] = user_id
         listing = ListingCreate(**listing_dict)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid listing data: {str(e)}")
@@ -44,23 +48,38 @@ def update_listing(
     listing_id: str, 
     listing_data: str = Form(...),
     images: List[UploadFile] = File(default=[]),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id)
 ):
+    # Verify the listing exists and the user is the seller
+    db_listing = listing_service.get_listing(db, listing_id=listing_id)
+    if db_listing is None:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    if db_listing.seller != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to update this listing")
+
     try:
         listing_dict = json.loads(listing_data)
         listing = ListingUpdate(**listing_dict)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid listing data: {str(e)}")
         
-    db_listing = listing_service.update_listing_with_files(db, listing_id=listing_id, listing=listing, files=images)
-    if db_listing is None:
-        raise HTTPException(status_code=404, detail="Listing not found")
-    return db_listing
+    updated_listing = listing_service.update_listing_with_files(db, listing_id=listing_id, listing=listing, files=images)
+    return updated_listing
 
 @router.delete("/{listing_id}", response_model=Listing)
-def delete_listing(listing_id: str, db: Session = Depends(get_db)):
-    db_listing = listing_service.delete_listing(db, listing_id=listing_id)
+def delete_listing(
+    listing_id: str, 
+    db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id)
+):
+    # Verify the listing exists and the user is the seller
+    db_listing = listing_service.get_listing(db, listing_id=listing_id)
     if db_listing is None:
         raise HTTPException(status_code=404, detail="Listing not found")
-    return db_listing
+    if db_listing.seller != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to delete this listing")
+
+    deleted_listing = listing_service.delete_listing(db, listing_id=listing_id)
+    return deleted_listing
 

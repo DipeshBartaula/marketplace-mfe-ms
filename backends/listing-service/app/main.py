@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.database import engine
-from app.models.listing import Base
+from app.models import Base
 from app.controllers import listing
 from app.utils.constants import STATIC_MOUNT_PATH, STATIC_DIR
 
