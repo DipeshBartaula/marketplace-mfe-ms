@@ -7,7 +7,6 @@ from app.models import Base
 from app.controllers import listing
 from app.utils.constants import STATIC_MOUNT_PATH, STATIC_DIR
 
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Listing Service API")
 
@@ -22,6 +21,8 @@ app.add_middleware(
 
 app.include_router(listing.router)
 
+import os
+os.makedirs(STATIC_DIR, exist_ok=True)
 # Mount static files for images
 app.mount(STATIC_MOUNT_PATH, StaticFiles(directory=STATIC_DIR), name="static")
 
