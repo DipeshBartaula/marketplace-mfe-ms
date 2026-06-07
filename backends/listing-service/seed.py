@@ -9,8 +9,7 @@ from app.utils.file_utils import download_image_locally
 from app.utils.id_utils import generate_uuid as generate_id
 
 def seed_data():
-    print("Creating tables...")
-    Base.metadata.create_all(bind=engine)
+    print("Connecting to database...")
     
     db: Session = SessionLocal()
     
