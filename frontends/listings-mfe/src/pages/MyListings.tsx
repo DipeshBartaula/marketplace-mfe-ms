@@ -60,11 +60,16 @@ export default function MyListings() {
   }
 
   return (
-    <main className="min-h-screen bg-background text-foreground px-6 py-8">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">My Listings</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Manage your listings, see availability, and visit each item page.</p>
+    <main className="min-h-screen bg-background text-foreground">
+      <div className="mb-8 space-y-4 pb-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold">My Listings</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Manage your listings, see availability, and visit each item page.</p>
+          </div>
+          <Button variant="secondary" onClick={() => navigate('/add')}>
+            Create a New Product
+          </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span>{listings.length} total listings</span>

@@ -17,7 +17,7 @@ function render(props = {}) {
   root.render(
     <React.StrictMode>
       <BrowserRouter basename={basePath}>
-        <App />
+        <App shellProps={props} />
       </BrowserRouter>
     </React.StrictMode>,
   )

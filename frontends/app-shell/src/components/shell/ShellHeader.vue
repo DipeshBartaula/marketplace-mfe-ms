@@ -58,6 +58,11 @@ async function goToAccount() {
   await router.push('/account')
 }
 
+async function goToMyListings() {
+  isProfileMenuOpen.value = false
+  await router.push('/listings/my-listings')
+}
+
 async function onLogoutClick() {
   isProfileMenuOpen.value = false
   await auth.logout()
@@ -119,9 +124,24 @@ function toggleThemeMode() {
         >
           <p class="text-sm font-medium text-foreground">{{ auth.displayName }}</p>
           <p v-if="profileEmail" class="mt-1 truncate text-xs text-muted-foreground">{{ profileEmail }}</p>
-          <div class="mt-3 flex items-center justify-between gap-2">
-            <Button size="sm" class="flex-1" @click="goToAccount">Account</Button>
-            <Button size="sm" variant="outline" @click="onLogoutClick">Logout</Button>
+          <div class="mt-3 space-y-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              class="w-full justify-start rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-accent/10"
+              @click="goToMyListings"
+            >
+              My Listings
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              class="w-full justify-start rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-accent/10"
+              @click="goToAccount"
+            >
+              Account
+            </Button>
+            <Button size="sm" variant="outline" class="w-full" @click="onLogoutClick">Logout</Button>
           </div>
         </div>
       </div>
