@@ -10,7 +10,7 @@ COPY . .
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w" -o /out/chat-service .
+    go build -trimpath -ldflags="-s -w" -o /out/chat-service ./cmd/server
 
 FROM gcr.io/distroless/static-debian12:nonroot
 

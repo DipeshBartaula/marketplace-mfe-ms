@@ -1,4 +1,4 @@
-package main
+package db
 
 import (
 	"context"
@@ -43,7 +43,6 @@ type Database struct {
 	logger *slog.Logger
 }
 
-// NewDatabase opens SQLite connection, sets WAL mode, and enables foreign keys.
 func NewDatabase(dbPath string, logger *slog.Logger) (*Database, error) {
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -77,7 +76,6 @@ func (d *Database) Close() error {
 	return d.db.Close()
 }
 
-// InitSchema creates the tables if they don't already exist.
 func (d *Database) InitSchema() error {
 	schemaQueries := []string{
 		`CREATE TABLE IF NOT EXISTS users (
@@ -165,7 +163,6 @@ func (d *Database) SeedMockData() error {
 	return nil
 }
 
-// GetListing retrieves a listing by ID.
 func (d *Database) GetListing(ctx context.Context, id string) (Listing, error) {
 	var l Listing
 	query := `SELECT id, title, seller_id FROM listings WHERE id = ?`
@@ -176,7 +173,6 @@ func (d *Database) GetListing(ctx context.Context, id string) (Listing, error) {
 	return l, err
 }
 
-// GetConversation retrieves a conversation by ID.
 func (d *Database) GetConversation(ctx context.Context, id string) (Conversation, error) {
 	var c Conversation
 	query := `SELECT id, listing_id, buyer_id, seller_id FROM conversations WHERE id = ?`
@@ -187,7 +183,6 @@ func (d *Database) GetConversation(ctx context.Context, id string) (Conversation
 	return c, err
 }
 
-// CreateOrGetConversation performs an atomic INSERT or fetch on conflict.
 func (d *Database) CreateOrGetConversation(ctx context.Context, listingID, buyerID, sellerID string) (Conversation, error) {
 	newID := uuid.New().String()
 	
@@ -209,7 +204,6 @@ func (d *Database) CreateOrGetConversation(ctx context.Context, listingID, buyer
 	return c, nil
 }
 
-// GetConversationMessages returns history sorted by created_at ASC.
 func (d *Database) GetConversationMessages(ctx context.Context, conversationID string) ([]Message, error) {
 	query := `
 		SELECT id, conversation_id, sender_id, message_text, created_at
@@ -249,7 +243,6 @@ func (d *Database) GetConversationMessages(ctx context.Context, conversationID s
 	return messages, nil
 }
 
-// CreateMessage creates a message in the SQLite database and returns the full object.
 func (d *Database) CreateMessage(ctx context.Context, conversationID, senderID, text string) (Message, error) {
 	id := uuid.New().String()
 	

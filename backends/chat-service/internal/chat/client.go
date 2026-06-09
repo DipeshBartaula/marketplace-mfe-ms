@@ -1,4 +1,4 @@
-package main
+package chat
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"example.com/microfrontends-and-microservices/backends/chat-service/internal/db"
 	"github.com/gorilla/websocket"
 )
 
@@ -22,11 +23,6 @@ var (
 	space   = []byte{' '}
 )
 
-type BroadcastMessage struct {
-	ConversationID string  `json:"conversation_id"`
-	Message        Message `json:"message"`
-}
-
 type Client struct {
 	hub            *Hub
 	conn           *websocket.Conn
@@ -36,100 +32,21 @@ type Client struct {
 	logger         *slog.Logger
 }
 
-type Hub struct {
-	// rooms maps conversation_id to active clients in the chat room
-	rooms      map[string]map[*Client]bool
-	broadcast  chan BroadcastMessage
-	register   chan *Client
-	unregister chan *Client
-	done       chan struct{}
-}
-
-func NewHub() *Hub {
-	return &Hub{
-		rooms:      make(map[string]map[*Client]bool),
-		broadcast:  make(chan BroadcastMessage),
-		register:   make(chan *Client),
-		unregister: make(chan *Client),
-		done:       make(chan struct{}),
+func NewClient(hub *Hub, conn *websocket.Conn, userID string, conversationID string, logger *slog.Logger) *Client {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Client{
+		hub:            hub,
+		conn:           conn,
+		userID:         userID,
+		conversationID: conversationID,
+		send:           make(chan []byte, 256),
+		logger:         logger,
 	}
 }
 
-func (h *Hub) Run() {
-	for {
-		select {
-		case <-h.done:
-			h.closeAll()
-			return
-		case client := <-h.register:
-			room := client.conversationID
-			if h.rooms[room] == nil {
-				h.rooms[room] = make(map[*Client]bool)
-			}
-			h.rooms[room][client] = true
-			client.logger.Info("client successfully registered in room", "userID", client.userID, "roomID", room, "activeInRoom", len(h.rooms[room]))
-		case client := <-h.unregister:
-			room := client.conversationID
-			if clients, ok := h.rooms[room]; ok {
-				if _, exists := clients[client]; exists {
-					delete(clients, client)
-					close(client.send)
-					client.logger.Info("client unregistered from room", "userID", client.userID, "roomID", room)
-					if len(clients) == 0 {
-						delete(h.rooms, room)
-					}
-				}
-			}
-		case msg := <-h.broadcast:
-			payload, err := json.Marshal(msg.Message)
-			if err != nil {
-				slog.Error("failed to marshal broadcast message", "error", err)
-				continue
-			}
-
-			if clients, ok := h.rooms[msg.ConversationID]; ok {
-				for client := range clients {
-					select {
-					case client.send <- payload:
-					default:
-						h.removeClientInline(client)
-					}
-				}
-			}
-		}
-	}
-}
-
-func (h *Hub) Shutdown() {
-	close(h.done)
-}
-
-func (h *Hub) removeClientInline(client *Client) {
-	room := client.conversationID
-	if clients, ok := h.rooms[room]; ok {
-		if _, exists := clients[client]; exists {
-			delete(clients, client)
-			close(client.send)
-			_ = client.conn.Close()
-			if len(clients) == 0 {
-				delete(h.rooms, room)
-			}
-		}
-	}
-}
-
-func (h *Hub) closeAll() {
-	for room, clients := range h.rooms {
-		for client := range clients {
-			close(client.send)
-			_ = client.conn.Close()
-		}
-		delete(h.rooms, room)
-	}
-	slog.Info("hub shutdown complete: closed all rooms and clients")
-}
-
-func (c *Client) ReadPump(db *Database) {
+func (c *Client) ReadPump(database *db.Database) {
 	defer func() {
 		c.hub.unregister <- c
 		_ = c.conn.Close()
@@ -165,7 +82,7 @@ func (c *Client) ReadPump(db *Database) {
 		}
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		dbMsg, err := db.CreateMessage(ctx, c.conversationID, c.userID, messageText)
+		dbMsg, err := database.CreateMessage(ctx, c.conversationID, c.userID, messageText)
 		cancel()
 		if err != nil {
 			c.logger.Error("failed to save chat message in db", "error", err)

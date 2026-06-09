@@ -1,10 +1,101 @@
 # Marketplace Chat Service Developer & Testing Documentation
 
-This document describes how to test and interact with the **Chat Service** and its real-time WebSocket rooms using **Postman**. 
+This document describes the backend architecture, real-time message workflow, and procedures for testing and interacting with the **Chat Service** and its WebSocket rooms.
 
 ---
 
-## 1. Local Bypass Authentication
+## 1. Chat Backend Architecture & Workflow
+
+The Chat Service is designed as a standalone, highly concurrent, real-time message broker using **Go channels, goroutines, and a WAL-enabled SQLite database**.
+
+### System Architecture
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                              Chat Service                              │
+│                                                                        │
+│  ┌───────────────┐        ┌───────────────┐        ┌────────────────┐  │
+│  │     Client    ├───────>│ Token Verifier├───────>│ SQLite DB (WAL)│  │
+│  │  (Postman/JS) │        │ (OIDC/HMAC/Dev)        │ (users/msg/cov)│  │
+│  └──────┬────────┘        └───────────────┘        └────────┬───────┘  │
+│         │                                                   ^          │
+│         │ Upgrade                                           │          │
+│         ▼                                                   │          │
+│  ┌───────────────┐        ┌───────────────┐                 │          │
+│  │  Client Pumps ├───────>│  State Hub    ├─────────────────┘          │
+│  │ (Read/Write)  │  Chan  │  (Rooms Map)  │ (Persist on Message)       │
+│  └───────────────┘        └───────────────┘                                 │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+The system is split across four core modular layers:
+1. **`internal/config`**: Reads runtime parameters from environment files, including Port mapping, same-origin/cross-origin constraints, and Auth mode flags.
+2. **`internal/db`**: Manages the SQLite file store. It is configured to run in Write-Ahead Logging (`WAL`) mode with foreign key constraints enabled. It automatically seeds default users and listing items on startup to simplify local development.
+3. **`internal/auth`**: A Token Verifier middleware supporting three modes: direct Zitadel OIDC token verification (introspection check), fallback symmetric HMAC JWT parsing using `INTERNAL_JWT_SECRET`, and a local development bypass token prepended with `dev-`.
+4. **`internal/chat`**: Manages the WebSocket state. 
+   * **`Hub`**: The room manager. It runs a background event loop that manages a map of active chat rooms: `rooms map[string]map[*Client]bool` keyed by conversation UUID. It routes messages asynchronously using Go registration, unregistration, and broadcast channels.
+   * **`Client`**: Represents a single connection. It runs two concurrent goroutines (`ReadPump` and `WritePump`) to read incoming data and push outbound buffers to the client.
+
+### End-to-End Chat Workflow
+
+The workflow of creating a room, connecting, and broadcasting messages proceeds as follows:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Client (Buyer/Seller)
+    participant R as Router / Handler
+    participant V as Token Verifier
+    participant DB as SQLite DB
+    participant H as Hub (Rooms Map)
+
+    Note over C,R: Step A: Room Initialization
+    C->>R: POST /api/conversations {listing_id} + Bearer Token
+    R->>V: Verify Authenticate(Request)
+    V-->>R: Return verified User ID (buyer_id)
+    R->>DB: Query listing_id (resolve seller_id)
+    DB-->>R: Return listing details
+    R->>DB: Atomic INSERT ... ON CONFLICT RETURNING Conversation ID
+    DB-->>R: Return Conversation ID (Room UUID)
+    R-->>C: Return 200 OK + Conversation JSON
+
+    Note over C,H: Step B: WebSocket Connection
+    C->>R: GET /api/ws?token=...&conversation_id=...
+    R->>V: Verify Authenticate(Request)
+    V-->>R: Return verified User ID
+    R->>DB: Check room exists & User is participant
+    DB-->>R: User authorized
+    R->>C: Upgrade HTTP to WebSocket
+    R->>H: Register client to room in Hub
+    activate H
+
+    Note over C,DB: Step C: Message Broadcast
+    C->>R: Send Frame {text: "hello"} over socket
+    Note over R: Client ReadPump processes frame
+    R->>DB: CreateMessage(conversation_id, sender_id, text)
+    DB-->>R: Return Saved Message (with timestamp)
+    R->>H: Send BroadcastMessage to Hub broadcast channel
+    H->>C: Broadcast message to all Clients in the Room
+    deactivate H
+```
+
+1. **Room Setup (`POST /api/conversations`)**: 
+   A buyer initiates a conversation by sending a JSON request containing the `listing_id`. The server checks the token, looks up the listing to resolve the seller's true user ID, and upserts a conversation record mapping the buyer and seller. An existing or new conversation ID is returned.
+2. **WebSocket Upgrade Handshake (`GET /api/ws`)**: 
+   The client requests a connection upgrade, providing the verified token and the conversation ID in query-string parameters. The server validates the token, asserts that the user is a participant of the conversation, upgrades the connection to WebSocket, and spawns the client read/write loops.
+3. **Registering with the Hub**: 
+   The server registers the client connection into the `Hub`'s active rooms map under the matching conversation ID key.
+4. **Sending and Broadcasting Messages**: 
+   When a client writes a message frame:
+   * The client's concurrent `ReadPump` thread catches the frame, parses the text content, and writes the message to the database (generating a UUID and timestamp).
+   * Once successfully persisted, the `ReadPump` sends the message to the `Hub`'s broadcast channel.
+   * The `Hub` event loop picks up the broadcast message and writes the payload to the `send` channel of every client registered in that conversation room.
+   * The concurrent `WritePump` of each receiving client picks up the payload and pushes it down the WebSocket connection to the frontends.
+5. **Historical Loading (`GET /api/conversations/{id}/messages`)**: 
+   When a participant wants to read the room's logs, the request hits the messages router, verifies the caller is a participant of the conversation ID, queries the database, and returns the list sorted chronologically by `created_at ASC`.
+
+---
+
+## 2. Local Bypass Authentication
 To test without a live Zitadel OIDC instance, prepend `dev-` to your target user ID in the token field. The service will extract and trust it instantly:
 *   `dev-user-buyer-1` (simulates the buyer user: `john_buyer`)
 *   `dev-user-buyer-2` (simulates secondary buyer: `alice_buyer`)
