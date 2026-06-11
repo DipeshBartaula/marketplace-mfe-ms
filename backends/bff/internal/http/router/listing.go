@@ -16,12 +16,15 @@ func registerListingRoutes(router *gin.Engine, sessionManager *session.Manager, 
 
 	// Public routes
 	listings.GET("/", listingHandler.GetListings)
+	listings.GET("/categories", listingHandler.GetCategories)
+	listings.GET("/materials", listingHandler.GetMaterials)
 	listings.GET("/:id", listingHandler.GetListing)
 
 	// Protected routes
 	protected := listings.Group("/")
 	protected.Use(httpcore.SessionAuthMiddleware(sessionManager))
 
+	protected.GET("/me", listingHandler.GetMyListings)
 	protected.POST("/", httpcore.CSRFMiddleware(), listingHandler.CreateListing)
 	protected.PUT("/:id", httpcore.CSRFMiddleware(), listingHandler.UpdateListing)
 	protected.DELETE("/:id", httpcore.CSRFMiddleware(), listingHandler.DeleteListing)
