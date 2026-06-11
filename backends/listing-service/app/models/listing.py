@@ -31,7 +31,7 @@ class Listing(Base):
     images = relationship("Image", back_populates="listing")
     colour = Column(String, nullable=True)
     deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now(), nullable=True)
+    updated_at = Column(DateTime(timezone=True), nullable=True)
     
     # Badge related fields (for preview)
     badge = Column(String, nullable=True)

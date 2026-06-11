@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile,
 import json
 from sqlalchemy.orm import Session
 
-from app.schemas.listing import Listing, ListingCreate, ListingUpdate
+from app.schemas.listing import Listing, ListingCreate, ListingUpdate, Category, Material
 from app.core.database import get_db
 from app.services.listing import ListingService
 from app.core.auth import get_current_user_id
@@ -35,6 +35,18 @@ def create_listing(
 @router.get("/", response_model=List[Listing])
 def read_listings(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     return listing_service.get_listings(db, skip=skip, limit=limit)
+
+@router.get("/categories", response_model=List[Category])
+def read_categories(db: Session = Depends(get_db)):
+    return listing_service.get_categories(db)
+
+@router.get("/materials", response_model=List[Material])
+def read_materials(db: Session = Depends(get_db)):
+    return listing_service.get_materials(db)
+
+@router.get("/me", response_model=List[Listing])
+def read_my_listings(skip: int = 0, limit: int = 100, db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
+    return listing_service.get_listings_by_seller(db, seller_id=user_id, skip=skip, limit=limit)
 
 @router.get("/{listing_id}", response_model=Listing)
 def read_listing(listing_id: str, db: Session = Depends(get_db)):

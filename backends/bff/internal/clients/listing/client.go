@@ -56,6 +56,9 @@ type FileUpload struct {
 
 type Client interface {
 	GetListings(ctx context.Context, skip int, limit int) ([]Listing, error)
+	GetMyListings(ctx context.Context, claims auth.Claims, skip int, limit int) ([]Listing, error)
+	GetCategories(ctx context.Context) ([]Category, error)
+	GetMaterials(ctx context.Context) ([]Material, error)
 	GetListing(ctx context.Context, id string) (Listing, error)
 	CreateListing(ctx context.Context, claims auth.Claims, listingData string, files []FileUpload) (Listing, error)
 	UpdateListing(ctx context.Context, claims auth.Claims, id string, listingData string, files []FileUpload) (Listing, error)
@@ -107,6 +110,58 @@ func (c *HTTPClient) GetListings(ctx context.Context, skip int, limit int) ([]Li
 	}
 
 	return httpx.DoJSON[[]Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) GetMyListings(ctx context.Context, claims auth.Claims, skip int, limit int) ([]Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "listings/me")
+	if err != nil {
+		return nil, err
+	}
+	endpoint = fmt.Sprintf("%s?skip=%d&limit=%d", endpoint, skip, limit)
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.addAuth(req, claims); err != nil {
+		return nil, err
+	}
+
+	return httpx.DoJSON[[]Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) GetCategories(ctx context.Context) ([]Category, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "listings/categories")
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpx.DoJSON[[]Category](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) GetMaterials(ctx context.Context) ([]Material, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "listings/materials")
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpx.DoJSON[[]Material](c.client, req, func(statusCode int, message string) error {
 		return &APIError{StatusCode: statusCode, Message: message}
 	})
 }
