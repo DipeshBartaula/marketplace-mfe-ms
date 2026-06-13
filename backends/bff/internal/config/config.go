@@ -22,6 +22,7 @@ type Config struct {
 	OIDCStateSigningSecret    string
 	ProfileServiceBaseURL     string
 	ProfileServiceAudience    string
+	ListingServiceBaseURL     string
 	HTTPClientTimeout         time.Duration
 	SessionIdleTTL            time.Duration
 	SessionAbsoluteTTL        time.Duration
@@ -51,6 +52,7 @@ func LoadFromEnv() (Config, error) {
 		OIDCStateSigningSecret:    strings.TrimSpace(os.Getenv("OIDC_STATE_SIGNING_SECRET")),
 		ProfileServiceBaseURL:     strings.TrimSpace(os.Getenv("PROFILE_SERVICE_BASE_URL")),
 		ProfileServiceAudience:    getOrDefault("PROFILE_SERVICE_AUDIENCE", "profile-service"),
+		ListingServiceBaseURL:     strings.TrimSpace(os.Getenv("LISTING_SERVICE_BASE_URL")),
 		Version:                   getOrDefault("APP_VERSION", "dev"),
 		RedisAddr:                 getOrDefault("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:             os.Getenv("REDIS_PASSWORD"),
@@ -117,6 +119,9 @@ func (c Config) Validate() error {
 	}
 	if strings.TrimSpace(c.ProfileServiceBaseURL) == "" {
 		missing = append(missing, "PROFILE_SERVICE_BASE_URL")
+	}
+	if strings.TrimSpace(c.ListingServiceBaseURL) == "" {
+		missing = append(missing, "LISTING_SERVICE_BASE_URL")
 	}
 	if strings.TrimSpace(c.RedisAddr) == "" {
 		missing = append(missing, "REDIS_ADDR")

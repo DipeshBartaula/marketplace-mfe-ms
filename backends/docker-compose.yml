@@ -25,6 +25,19 @@ services:
       - "8081:8081"
     restart: unless-stopped
 
+  listing-service:
+    build:
+      context: ./listing-service
+      dockerfile: Dockerfile
+    env_file:
+      - ./listing-service/.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./listing-service/uploads:/app/uploads
+      - ./listing-service/listings.db:/app/listings.db
+    restart: unless-stopped
+
   bff:
     build:
       context: ./bff
@@ -32,10 +45,12 @@ services:
     depends_on:
       - redis
       - profile-service
+      - listing-service
     env_file:
       - ./bff/.env
     environment:
       PROFILE_SERVICE_BASE_URL: http://profile-service:8081
+      LISTING_SERVICE_BASE_URL: http://listing-service:8000
       REDIS_ADDR: redis:6379
     ports:
       - "8080:8080"
