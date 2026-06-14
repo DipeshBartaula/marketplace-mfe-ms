@@ -22,3 +22,4 @@ listings.db
 
 # Testing
 .pytest_cache/
+app/*.pyc
