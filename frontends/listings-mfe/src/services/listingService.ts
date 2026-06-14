@@ -1,6 +1,50 @@
 import type { Listing, ListingPreview } from "../types/listing";
 
-const BASE_URL = "http://localhost:8082"
+const BASE_URL = "http://localhost:8000"
+
+const getName = (value: any): string => {
+    if (typeof value === "string") return value
+    return value?.name ?? ""
+}
+
+const getImageUrl = (item: any): string => {
+    if (typeof item.image === "string") return item.image
+    if (!Array.isArray(item.images)) return ""
+
+    const firstImage = item.images[0]
+    if (!firstImage) return ""
+    if (typeof firstImage === "string") return firstImage
+    return firstImage.url ?? ""
+}
+
+const getImageUrls = (item: any): string[] => {
+    if (!Array.isArray(item.images)) return []
+
+    return item.images
+        .map((image: any) => (typeof image === "string" ? image : image?.url ?? ""))
+        .filter(Boolean)
+}
+
+const normalizeListing = (item: any): Listing => ({
+    id: item.id,
+    category: getName(item.category),
+    title: item.title,
+    price: item.price,
+    condition: item.condition,
+    description: item.description,
+    location: item.location,
+    listedDate: item.listedDate,
+    images: getImageUrls(item),
+    seller:
+        typeof item.seller === "string"
+            ? {
+                  name: item.seller,
+                  avatar: "",
+                  rating: 0,
+                  reviewsCount: 0,
+              }
+            : item.seller,
+})
 
 export const listingService = {
     async getListings(): Promise<ListingPreview[]> {
@@ -13,10 +57,10 @@ export const listingService = {
         return data.map((item: any) => ({
             id: item.id,
             title: item.title,
-            category: item.category,
-            material: item.material,
+            category: getName(item.category),
+            material: getName(item.material),
             price: item.price,
-            image: item.images?.[0] ?? "",
+            image: getImageUrl(item),
             badge: item.badge,
             badgePosition: item.badgePosition,
         }))
@@ -27,6 +71,7 @@ export const listingService = {
         if (!response.ok) {
             throw new Error(`Failed to fetch listing with id ${id}: ${response.status}`)
         }
-        return await response.json()
+        const data = await response.json()
+        return normalizeListing(data)
     },
 }
