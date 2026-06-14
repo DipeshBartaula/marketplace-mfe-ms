@@ -1,11 +1,18 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { Badge, Button, Card, Input, Select } from "../components/ui";
 import { listingService } from "../services/listingService";
 import type { ListingPreview } from "../types/listing";
 
-export const LandingPage = () => {
+type ShellProps = {
+  getAuthSnapshot?: () => { isAuthenticated: boolean }
+  login?: () => Promise<void> | void
+}
+
+export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
+  const navigate = useNavigate()
+  const filterSectionRef = useRef<HTMLElement | null>(null)
   const [activeCategory, setActiveCategory] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -73,6 +80,26 @@ export const LandingPage = () => {
     setSearchTerm("");
     setCurrentPage(1);
   };
+
+  const handleStartCollecting = () => {
+    filterSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const handleBecomeSeller = async () => {
+    const isAuthenticated = shellProps?.getAuthSnapshot?.().isAuthenticated ?? false
+
+    if (isAuthenticated) {
+      navigate('/add')
+      return
+    }
+
+    if (shellProps?.login) {
+      await shellProps.login()
+      return
+    }
+
+    window.location.assign('/account')
+  }
 
   if (loading) {
     return (
@@ -142,12 +169,14 @@ export const LandingPage = () => {
                 <Button
                   variant="default"
                   className="w-full mt-6 md:mt-8 lg:mt-10 font-label-caps text-xs tracking-[0.2em] transition-all duration-500"
+                  onClick={handleStartCollecting}
                 >
                   Start Collecting
                 </Button>
                 <Button
                   variant="secondary"
                   className="w-full mt-6 md:mt-8 lg:mt-10 font-label-caps text-xs tracking-[0.2em] transition-all duration-500"
+                  onClick={handleBecomeSeller}
                 >
                   Become a Seller
                 </Button>
@@ -162,7 +191,7 @@ export const LandingPage = () => {
             />
           </div>
         </section>
-        <section className="px-margin-edge max-w-container-max mx-auto py-6 md:py-8 lg:py-10 top-0 bg-surface/95 z-40 border-b border-outline-variant">
+        <section ref={filterSectionRef} className="px-margin-edge max-w-container-max mx-auto py-6 md:py-8 lg:py-10 top-0 bg-surface/95 z-40 border-b border-outline-variant">
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-4 md:gap-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-8 overflow-x-auto md:overflow-x-visible">

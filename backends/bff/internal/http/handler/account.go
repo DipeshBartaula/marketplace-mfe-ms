@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strings"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/auth"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
@@ -11,6 +12,14 @@ import (
 
 type AccountHandler struct {
 	profileClient profile.Client
+}
+
+type AccountMeResponse struct {
+	IsAuthenticated bool   `json:"isAuthenticated"`
+	UserID          string `json:"userId"`
+	Email           string `json:"email,omitempty"`
+	DisplayName     string `json:"displayName,omitempty"`
+	Scope           string `json:"scope,omitempty"`
 }
 
 func NewAccountHandler(profileClient profile.Client) *AccountHandler {
@@ -29,8 +38,22 @@ func (h *AccountHandler) GetMe(c *gin.Context) {
 		c.Error(err)
 		return
 	}
+	email := strings.TrimSpace(me.Email)
+	if email == "" {
+		email = strings.TrimSpace(claims.Email)
+	}
+	displayName := strings.TrimSpace(me.DisplayName)
+	if displayName == "" {
+		displayName = strings.TrimSpace(claims.DisplayName)
+	}
 
-	c.JSON(http.StatusOK, me)
+	c.JSON(http.StatusOK, AccountMeResponse{
+		IsAuthenticated: true,
+		UserID:          me.ID,
+		Email:           email,
+		DisplayName:     displayName,
+		Scope:           claims.Scope,
+	})
 }
 
 func (h *AccountHandler) PatchMe(c *gin.Context) {

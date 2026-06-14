@@ -7,18 +7,26 @@ import (
 )
 
 type Config struct {
-	Port          string
-	OIDCIssuerURL string
-	OIDCAudience  string
-	Version       string
+	Port                string
+	AuthMode            string
+	OIDCIssuerURL       string
+	OIDCAudience        string
+	InternalJWTIssuer   string
+	InternalJWTAudience string
+	InternalJWTSecret   string
+	Version             string
 }
 
 func LoadFromEnv() (Config, error) {
 	cfg := Config{
-		Port:          getOrDefault("PORT", "8081"),
-		OIDCIssuerURL: strings.TrimSpace(os.Getenv("OIDC_ISSUER_URL")),
-		OIDCAudience:  strings.TrimSpace(os.Getenv("OIDC_AUDIENCE")),
-		Version:       getOrDefault("APP_VERSION", "dev"),
+		Port:                getOrDefault("PORT", "8081"),
+		AuthMode:            getOrDefault("AUTH_MODE", "internal"),
+		OIDCIssuerURL:       strings.TrimSpace(os.Getenv("OIDC_ISSUER_URL")),
+		OIDCAudience:        strings.TrimSpace(os.Getenv("OIDC_AUDIENCE")),
+		InternalJWTIssuer:   getOrDefault("INTERNAL_JWT_ISSUER", "bff"),
+		InternalJWTAudience: getOrDefault("INTERNAL_JWT_AUDIENCE", "profile-service"),
+		InternalJWTSecret:   strings.TrimSpace(os.Getenv("INTERNAL_JWT_SECRET")),
+		Version:             getOrDefault("APP_VERSION", "dev"),
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -27,15 +35,25 @@ func LoadFromEnv() (Config, error) {
 }
 
 func (c Config) Validate() error {
-	missing := make([]string, 0, 2)
-	if c.OIDCIssuerURL == "" {
-		missing = append(missing, "OIDC_ISSUER_URL")
-	}
-	if c.OIDCAudience == "" {
-		missing = append(missing, "OIDC_AUDIENCE")
-	}
+	missing := make([]string, 0, 3)
 	if strings.TrimSpace(c.Port) == "" {
 		missing = append(missing, "PORT")
+	}
+	mode := strings.ToLower(strings.TrimSpace(c.AuthMode))
+	switch mode {
+	case "internal":
+		if strings.TrimSpace(c.InternalJWTSecret) == "" {
+			missing = append(missing, "INTERNAL_JWT_SECRET")
+		}
+	case "oidc":
+		if c.OIDCIssuerURL == "" {
+			missing = append(missing, "OIDC_ISSUER_URL")
+		}
+		if c.OIDCAudience == "" {
+			missing = append(missing, "OIDC_AUDIENCE")
+		}
+	default:
+		return fmt.Errorf("AUTH_MODE must be 'internal' or 'oidc'")
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required environment variables: %s", strings.Join(missing, ", "))

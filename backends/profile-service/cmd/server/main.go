@@ -6,13 +6,16 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"example.com/microfrontends-and-microservices/backends/profile-service/internal/auth"
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/config"
 	httpserver "example.com/microfrontends-and-microservices/backends/profile-service/internal/http"
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/oidc"
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/profile"
+	"example.com/microfrontends-and-microservices/backends/profile-service/internal/token"
 )
 
 func main() {
@@ -24,9 +27,17 @@ func main() {
 		os.Exit(1)
 	}
 
-	verifier, err := oidc.NewVerifier(context.Background(), cfg.OIDCIssuerURL, cfg.OIDCAudience, nil)
+	var verifier auth.TokenVerifier
+	switch strings.ToLower(cfg.AuthMode) {
+	case "oidc":
+		verifier, err = oidc.NewVerifier(context.Background(), cfg.OIDCIssuerURL, cfg.OIDCAudience, nil)
+	case "internal":
+		verifier, err = token.NewVerifier(cfg.InternalJWTIssuer, cfg.InternalJWTAudience, cfg.InternalJWTSecret)
+	default:
+		err = errUnsupportedMode(cfg.AuthMode)
+	}
 	if err != nil {
-		logger.Error("failed to initialize OIDC verifier", "error", err)
+		logger.Error("failed to initialize token verifier", "error", err)
 		os.Exit(1)
 	}
 
@@ -68,4 +79,14 @@ func main() {
 	}
 
 	logger.Info("server shutdown complete")
+}
+
+type unsupportedModeError string
+
+func (e unsupportedModeError) Error() string {
+	return "unsupported auth mode: " + string(e)
+}
+
+func errUnsupportedMode(mode string) error {
+	return unsupportedModeError(mode)
 }

@@ -9,10 +9,14 @@ import (
 	"syscall"
 	"time"
 
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/downstream"
 	httpserver "example.com/microfrontends-and-microservices/backends/bff/internal/http/router"
-	"example.com/microfrontends-and-microservices/backends/bff/internal/oidc"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/oidcclient"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/session"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -25,19 +29,56 @@ func main() {
 	}
 
 	httpClient := &http.Client{Timeout: cfg.HTTPClientTimeout}
-	verifier, err := oidc.NewVerifier(context.Background(), cfg.OIDCIssuerURL, cfg.OIDCAudience, httpClient)
+	oidcClient, err := oidcclient.New(
+		cfg.OIDCIssuerURL,
+		cfg.OIDCClientID,
+		cfg.OIDCClientSecret,
+		cfg.OIDCRedirectURL,
+		cfg.OIDCPostLogoutRedirectURL,
+		cfg.OIDCScope,
+		cfg.OIDCTokenAuthMethod,
+		cfg.OIDCPrivateKey,
+		cfg.OIDCPrivateKeyID,
+		cfg.OIDCStateSigningSecret,
+		cfg.SessionCookieSecure,
+		httpClient,
+	)
 	if err != nil {
-		logger.Error("failed to initialize OIDC verifier", "error", err)
+		logger.Error("failed to initialize oidc client", "error", err)
 		os.Exit(1)
 	}
 
-	profileClient := profile.NewHTTPClient(cfg.ProfileServiceBaseURL, httpClient)
+	redisClient := redis.NewClient(&redis.Options{
+		Addr:     cfg.RedisAddr,
+		Password: cfg.RedisPassword,
+		DB:       cfg.RedisDB,
+	})
+	if err := redisClient.Ping(context.Background()).Err(); err != nil {
+		logger.Error("failed to connect to redis", "error", err)
+		os.Exit(1)
+	}
+
+	sessionManager := session.NewManager(
+		session.NewRedisStore(redisClient),
+		cfg.SessionIdleTTL,
+		cfg.SessionAbsoluteTTL,
+	)
+
+	tokenProvider := downstream.NewTokenProvider(
+		oidcClient,
+		downstream.NewFallbackSigner(cfg.InternalJWTIssuer, cfg.InternalJWTSecret, 5*time.Minute),
+	)
+
+	profileClient := profile.NewHTTPClient(cfg.ProfileServiceBaseURL, cfg.ProfileServiceAudience, tokenProvider, httpClient)
+	listingClient := listing.NewHTTPClient(cfg.ListingServiceBaseURL, "listing-service", tokenProvider, httpClient)
 
 	router := httpserver.NewRouter(httpserver.Dependencies{
-		Config:        cfg,
-		Logger:        logger,
-		TokenVerifier: verifier,
-		ProfileClient: profileClient,
+		Config:         cfg,
+		Logger:         logger,
+		SessionManager: sessionManager,
+		ProfileClient:  profileClient,
+		ListingClient:  listingClient,
+		OIDCClient:     oidcClient,
 	})
 
 	srv := &http.Server{

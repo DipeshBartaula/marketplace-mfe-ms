@@ -3,28 +3,23 @@ package router
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
+	"time"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/auth"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/oidcclient"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/session"
 )
-
-type fakeVerifier struct {
-	claims auth.Claims
-	err    error
-}
-
-func (f fakeVerifier) Verify(_ context.Context, _ string) (auth.Claims, error) {
-	if f.err != nil {
-		return auth.Claims{}, f.err
-	}
-	return f.claims, nil
-}
 
 type fakeProfileClient struct {
 	getMeResponse    profile.Me
@@ -50,21 +45,58 @@ func (f *fakeProfileClient) UpdateMe(_ context.Context, claims auth.Claims, _ pr
 	return f.updateMeResponse, nil
 }
 
-func baseDeps(profileClient profile.Client) Dependencies {
+func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
+	cfg := config.Config{
+		Version:                   "test",
+		AllowedOrigins:            []string{"http://localhost:7000", "http://localhost:7001"},
+		SessionCookieSecure:       false,
+		SessionAbsoluteTTL:        24 * time.Hour,
+		SessionIdleTTL:            30 * time.Minute,
+		InternalJWTSecret:         "test-secret",
+		DefaultReturnTo:           "/listings",
+		OIDCIssuerURL:             oidcServerURL,
+		OIDCClientID:              "client",
+		OIDCClientSecret:          "secret",
+		OIDCTokenAuthMethod:       "client_secret_post",
+		OIDCRedirectURL:           "http://localhost:8080/auth/callback",
+		OIDCPostLogoutRedirectURL: "http://localhost:7000/",
+		OIDCScope:                 "openid profile email",
+		OIDCStateSigningSecret:    "oidc-state-secret",
+	}
+
+	store := session.NewMemoryStore()
+	sessionManager := session.NewManager(store, cfg.SessionIdleTTL, cfg.SessionAbsoluteTTL)
+	oidc, err := oidcclient.New(
+		cfg.OIDCIssuerURL,
+		cfg.OIDCClientID,
+		cfg.OIDCClientSecret,
+		cfg.OIDCRedirectURL,
+		cfg.OIDCPostLogoutRedirectURL,
+		cfg.OIDCScope,
+		cfg.OIDCTokenAuthMethod,
+		cfg.OIDCPrivateKey,
+		cfg.OIDCPrivateKeyID,
+		cfg.OIDCStateSigningSecret,
+		cfg.SessionCookieSecure,
+		http.DefaultClient,
+	)
+	if err != nil {
+		panic(err)
+	}
+
 	return Dependencies{
-		Config: config.Config{Version: "test"},
-		TokenVerifier: fakeVerifier{claims: auth.Claims{
-			Subject:  "user-123",
-			Scope:    "openid profile",
-			Email:    "user@example.com",
-			RawToken: "token-value",
-		}},
-		ProfileClient: profileClient,
+		Config:         cfg,
+		SessionManager: sessionManager,
+		ProfileClient:  profileClient,
+		OIDCClient:     oidc,
 	}
 }
 
 func TestPublicEndpoints(t *testing.T) {
-	router := NewRouter(baseDeps(&fakeProfileClient{}))
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	router := NewRouter(baseDeps(&fakeProfileClient{}, oidcServer.URL))
 
 	tests := []struct {
 		name       string
@@ -89,9 +121,189 @@ func TestPublicEndpoints(t *testing.T) {
 	}
 }
 
-func TestProtectedEndpointRequiresAuth(t *testing.T) {
-	deps := baseDeps(&fakeProfileClient{})
+func TestAuthLoginRedirectsToOIDC(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	router := NewRouter(baseDeps(&fakeProfileClient{}, oidcServer.URL))
+
+	req := httptest.NewRequest(http.MethodGet, "/auth/login?returnTo=/account", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("expected 302, got %d", rec.Code)
+	}
+	location := rec.Header().Get("Location")
+	if !strings.Contains(location, oidcServer.URL+"/oauth/v2/authorize") {
+		t.Fatalf("expected oidc authorize redirect, got %s", location)
+	}
+	if !strings.Contains(location, "state=") {
+		t.Fatalf("expected state query in redirect, got %s", location)
+	}
+}
+
+func TestAuthCallbackSetsCookiesAndRedirects(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	router := NewRouter(baseDeps(&fakeProfileClient{}, oidcServer.URL))
+
+	loginReq := httptest.NewRequest(http.MethodGet, "/auth/login?returnTo=/account", nil)
+	loginRec := httptest.NewRecorder()
+	router.ServeHTTP(loginRec, loginReq)
+	location := loginRec.Header().Get("Location")
+	u, err := url.Parse(location)
+	if err != nil {
+		t.Fatalf("parse location: %v", err)
+	}
+	state := u.Query().Get("state")
+	if state == "" {
+		t.Fatal("expected state")
+	}
+
+	callbackReq := httptest.NewRequest(http.MethodGet, "/auth/callback?code=test-code&state="+url.QueryEscape(state), nil)
+	for _, cookie := range loginRec.Result().Cookies() {
+		callbackReq.AddCookie(cookie)
+	}
+	callbackRec := httptest.NewRecorder()
+	router.ServeHTTP(callbackRec, callbackReq)
+
+	if callbackRec.Code != http.StatusFound {
+		t.Fatalf("expected 302, got %d body=%s", callbackRec.Code, callbackRec.Body.String())
+	}
+	if callbackRec.Header().Get("Location") != "/account" {
+		t.Fatalf("expected redirect /account, got %s", callbackRec.Header().Get("Location"))
+	}
+	cookies := callbackRec.Header().Values("Set-Cookie")
+	if len(cookies) < 2 {
+		t.Fatalf("expected session and csrf cookies, got %v", cookies)
+	}
+	if !containsCookie(cookies, "__Host-sid=") {
+		t.Fatalf("missing session cookie: %v", cookies)
+	}
+	if !containsCookie(cookies, "csrf=") {
+		t.Fatalf("missing csrf cookie: %v", cookies)
+	}
+}
+
+func TestAuthCallbackStoresUserInfoClaims(t *testing.T) {
+	oidcServer := newFakeOIDCServerWithUserInfo(t, true, false)
+	defer oidcServer.Close()
+
+	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{ID: "user-123"}}
+	deps := baseDeps(fakeClient, oidcServer.URL)
 	router := NewRouter(deps)
+
+	loginReq := httptest.NewRequest(http.MethodGet, "/auth/login?returnTo=/account", nil)
+	loginRec := httptest.NewRecorder()
+	router.ServeHTTP(loginRec, loginReq)
+	location := loginRec.Header().Get("Location")
+	u, err := url.Parse(location)
+	if err != nil {
+		t.Fatalf("parse location: %v", err)
+	}
+	state := u.Query().Get("state")
+	if state == "" {
+		t.Fatal("expected state")
+	}
+
+	callbackReq := httptest.NewRequest(http.MethodGet, "/auth/callback?code=test-code&state="+url.QueryEscape(state), nil)
+	for _, cookie := range loginRec.Result().Cookies() {
+		callbackReq.AddCookie(cookie)
+	}
+	callbackRec := httptest.NewRecorder()
+	router.ServeHTTP(callbackRec, callbackReq)
+	if callbackRec.Code != http.StatusFound {
+		t.Fatalf("expected callback 302, got %d", callbackRec.Code)
+	}
+
+	sid := readCookieValue(callbackRec.Result().Cookies(), "__Host-sid")
+	if sid == "" {
+		t.Fatal("expected session cookie")
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sid})
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["email"] != "userinfo@example.com" {
+		t.Fatalf("expected userinfo email, got %v", resp["email"])
+	}
+	if resp["displayName"] != "User Info Name" {
+		t.Fatalf("expected userinfo displayName, got %v", resp["displayName"])
+	}
+}
+
+func TestAuthCallbackFallsBackWhenUserInfoFails(t *testing.T) {
+	oidcServer := newFakeOIDCServerWithUserInfo(t, false, true)
+	defer oidcServer.Close()
+
+	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{ID: "user-123"}}
+	deps := baseDeps(fakeClient, oidcServer.URL)
+	router := NewRouter(deps)
+
+	loginReq := httptest.NewRequest(http.MethodGet, "/auth/login?returnTo=/account", nil)
+	loginRec := httptest.NewRecorder()
+	router.ServeHTTP(loginRec, loginReq)
+	location := loginRec.Header().Get("Location")
+	u, err := url.Parse(location)
+	if err != nil {
+		t.Fatalf("parse location: %v", err)
+	}
+	state := u.Query().Get("state")
+	if state == "" {
+		t.Fatal("expected state")
+	}
+
+	callbackReq := httptest.NewRequest(http.MethodGet, "/auth/callback?code=test-code&state="+url.QueryEscape(state), nil)
+	for _, cookie := range loginRec.Result().Cookies() {
+		callbackReq.AddCookie(cookie)
+	}
+	callbackRec := httptest.NewRecorder()
+	router.ServeHTTP(callbackRec, callbackReq)
+	if callbackRec.Code != http.StatusFound {
+		t.Fatalf("expected callback 302, got %d", callbackRec.Code)
+	}
+
+	sid := readCookieValue(callbackRec.Result().Cookies(), "__Host-sid")
+	if sid == "" {
+		t.Fatal("expected session cookie")
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sid})
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["email"] != "idtoken@example.com" {
+		t.Fatalf("expected id_token fallback email, got %v", resp["email"])
+	}
+	if resp["displayName"] != "Id Token Name" {
+		t.Fatalf("expected id_token fallback displayName, got %v", resp["displayName"])
+	}
+}
+
+func TestProtectedEndpointRequiresSession(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	router := NewRouter(baseDeps(&fakeProfileClient{}, oidcServer.URL))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
 	rec := httptest.NewRecorder()
@@ -102,12 +314,17 @@ func TestProtectedEndpointRequiresAuth(t *testing.T) {
 	}
 }
 
-func TestGetMePassesClaimsToProfileClient(t *testing.T) {
+func TestGetMeWithValidSession(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
 	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{ID: "user-123", Email: "user@example.com", DisplayName: "Sahaj"}}
-	router := NewRouter(baseDeps(fakeClient))
+	deps := baseDeps(fakeClient, oidcServer.URL)
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
-	req.Header.Set("Authorization", "Bearer valid")
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -117,28 +334,112 @@ func TestGetMePassesClaimsToProfileClient(t *testing.T) {
 	if fakeClient.lastClaims.Subject != "user-123" {
 		t.Fatalf("expected claims subject user-123, got %s", fakeClient.lastClaims.Subject)
 	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["isAuthenticated"] != true {
+		t.Fatalf("expected isAuthenticated=true, got %v", resp["isAuthenticated"])
+	}
 }
 
-func TestPatchMeInvalidJSON(t *testing.T) {
-	router := NewRouter(baseDeps(&fakeProfileClient{}))
+func TestPatchRequiresCSRF(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString("{"))
-	req.Header.Set("Authorization", "Bearer valid")
+	deps := baseDeps(&fakeProfileClient{}, oidcServer.URL)
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"displayName":"A"}`))
 	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	req.AddCookie(&http.Cookie{Name: "csrf", Value: "wrong"})
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d", rec.Code)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d", rec.Code)
+	}
+}
+
+func TestPatchWithCSRF(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	fakeClient := &fakeProfileClient{updateMeResponse: profile.Me{ID: "user-123", DisplayName: "A"}}
+	deps := baseDeps(fakeClient, oidcServer.URL)
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"displayName":"A"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	req.AddCookie(&http.Cookie{Name: "csrf", Value: sess.CSRFToken})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestLogoutClearsCookies(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	deps := baseDeps(&fakeProfileClient{}, oidcServer.URL)
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	req.AddCookie(&http.Cookie{Name: "csrf", Value: sess.CSRFToken})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	cookies := rec.Header().Values("Set-Cookie")
+	if !containsCookie(cookies, "__Host-sid=") || !containsCookie(cookies, "Max-Age=0") {
+		t.Fatalf("expected cleared session cookie, got %v", cookies)
+	}
+}
+
+func TestCORSAllowlistedOrigin(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	router := NewRouter(baseDeps(&fakeProfileClient{}, oidcServer.URL))
+
+	req := httptest.NewRequest(http.MethodOptions, "/api/v1/account/me", nil)
+	req.Header.Set("Origin", "http://localhost:7000")
+	req.Header.Set("Access-Control-Request-Method", "GET")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", rec.Code)
+	}
+	if rec.Header().Get("Access-Control-Allow-Origin") != "http://localhost:7000" {
+		t.Fatalf("expected allow origin header")
 	}
 }
 
 func TestProfileClientErrorIsMappedToJSONError(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
 	fakeClient := &fakeProfileClient{getMeErr: &profile.APIError{StatusCode: http.StatusServiceUnavailable, Message: "down"}}
-	router := NewRouter(baseDeps(fakeClient))
+	deps := baseDeps(fakeClient, oidcServer.URL)
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
-	req.Header.Set("Authorization", "Bearer valid")
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -150,22 +451,195 @@ func TestProfileClientErrorIsMappedToJSONError(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("expected valid json error response: %v", err)
 	}
-	if resp["code"] == "" || resp["message"] == "" {
-		t.Fatalf("expected code and message in error response: %v", resp)
+	if resp["code"] == "" || resp["message"] == "" || resp["requestId"] == "" {
+		t.Fatalf("expected code/message/requestId in error response: %v", resp)
 	}
 }
 
-func TestTokenVerifierFailureReturnsUnauthorized(t *testing.T) {
-	deps := baseDeps(&fakeProfileClient{})
-	deps.TokenVerifier = fakeVerifier{err: errors.New("bad token")}
-	router := NewRouter(deps)
+func createTestSession(t *testing.T, manager *session.Manager) session.Record {
+	t.Helper()
+	record, err := manager.Create(context.Background(), "user-123", "user@example.com", "Sahaj", "openid profile", "access-token", "refresh-token", "id-token")
+	if err != nil {
+		t.Fatalf("create test session: %v", err)
+	}
+	return record
+}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
-	req.Header.Set("Authorization", "Bearer invalid")
+func containsCookie(cookies []string, needle string) bool {
+	for _, cookie := range cookies {
+		if strings.Contains(cookie, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+func readCookieValue(cookies []*http.Cookie, name string) string {
+	for _, cookie := range cookies {
+		if cookie.Name == name {
+			return cookie.Value
+		}
+	}
+	return ""
+}
+
+func newFakeOIDCServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/oauth/v2/token":
+			if err := r.ParseForm(); err != nil {
+				t.Fatalf("parse form: %v", err)
+			}
+			grantType := r.Form.Get("grant_type")
+			if grantType != "authorization_code" && grantType != "urn:ietf:params:oauth:grant-type:token-exchange" {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": "unsupported_grant_type"})
+				return
+			}
+			if grantType == "authorization_code" && r.Form.Get("code") == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": "invalid_grant"})
+				return
+			}
+			idToken := makeTestJWT(t, map[string]any{
+				"sub":   "user-123",
+				"email": "user@example.com",
+				"scope": "openid profile email",
+			})
+			accessToken := "access-token"
+			if grantType == "urn:ietf:params:oauth:grant-type:token-exchange" {
+				accessToken = "service-access-token"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token":  accessToken,
+				"refresh_token": "refresh-token",
+				"id_token":      idToken,
+				"token_type":    "Bearer",
+				"expires_in":    3600,
+				"scope":         "openid profile email",
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+}
+
+func newFakeOIDCServerWithUserInfo(t *testing.T, userInfoSuccess bool, includeIDTokenProfile bool) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/oauth/v2/token":
+			if err := r.ParseForm(); err != nil {
+				t.Fatalf("parse form: %v", err)
+			}
+			grantType := r.Form.Get("grant_type")
+			if grantType != "authorization_code" && grantType != "urn:ietf:params:oauth:grant-type:token-exchange" {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": "unsupported_grant_type"})
+				return
+			}
+			idTokenClaims := map[string]any{
+				"sub":   "user-123",
+				"scope": "openid profile email",
+			}
+			if includeIDTokenProfile {
+				idTokenClaims["email"] = "idtoken@example.com"
+				idTokenClaims["name"] = "Id Token Name"
+			}
+			idToken := makeTestJWT(t, idTokenClaims)
+			accessToken := "access-token"
+			if grantType == "urn:ietf:params:oauth:grant-type:token-exchange" {
+				accessToken = "service-access-token"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token":  accessToken,
+				"refresh_token": "refresh-token",
+				"id_token":      idToken,
+				"token_type":    "Bearer",
+				"expires_in":    3600,
+				"scope":         "openid profile email",
+			})
+		case "/oidc/v1/userinfo":
+			if got := r.Header.Get("Authorization"); got != "Bearer access-token" {
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "unauthorized", "message": "missing bearer"})
+				return
+			}
+			if !userInfoSuccess {
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "boom", "message": "userinfo failed"})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sub":                "user-123",
+				"email":              "userinfo@example.com",
+				"name":               "User Info Name",
+				"preferred_username": "userinfo.username",
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+}
+
+func makeTestJWT(t *testing.T, claims map[string]any) string {
+	t.Helper()
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
+	payloadBytes, err := json.Marshal(claims)
+	if err != nil {
+		t.Fatalf("marshal claims: %v", err)
+	}
+	payload := base64.RawURLEncoding.EncodeToString(payloadBytes)
+	return fmt.Sprintf("%s.%s.", header, payload)
+}
+
+func TestCORSRejectsNonAllowlistedOrigin(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	router := NewRouter(baseDeps(&fakeProfileClient{}, oidcServer.URL))
+
+	req := httptest.NewRequest(http.MethodOptions, "/api/v1/account/me", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	req.Header.Set("Access-Control-Request-Method", "GET")
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("expected 401, got %d", rec.Code)
+	if rec.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("expected empty allow origin, got %s", rec.Header().Get("Access-Control-Allow-Origin"))
+	}
+}
+
+func TestInvalidStateRejected(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	router := NewRouter(baseDeps(&fakeProfileClient{}, oidcServer.URL))
+	req := httptest.NewRequest(http.MethodGet, "/auth/callback?code=test-code&state=invalid", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rec.Code)
+	}
+}
+
+func TestProfileClientUnhandledErrorMappedTo500(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	fakeClient := &fakeProfileClient{getMeErr: errors.New("boom")}
+	deps := baseDeps(fakeClient, oidcServer.URL)
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", rec.Code)
 	}
 }

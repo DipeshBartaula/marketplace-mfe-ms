@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Marketplace BFF API
-  version: 0.1.0
+  version: 0.2.0
 servers:
   - url: http://localhost:8080
 paths:
@@ -35,18 +35,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VersionResponse'
-  /api/v1/account/me:
+
+  /auth/login:
     get:
-      summary: Get current user profile
+      summary: Start OIDC login via BFF
+      parameters:
+        - in: query
+          name: returnTo
+          schema:
+            type: string
+          required: false
+      responses:
+        '302':
+          description: Redirect to OIDC authorize URL
+  /auth/callback:
+    get:
+      summary: OIDC callback endpoint handled by BFF
+      parameters:
+        - in: query
+          name: code
+          schema:
+            type: string
+          required: true
+      responses:
+        '302':
+          description: Session established and redirect to app route
+  /auth/logout:
+    post:
+      summary: Logout and invalidate server-side session
       security:
-        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
       responses:
         '200':
-          description: Current user profile
+          description: Logout completed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Me'
+                $ref: '#/components/schemas/LogoutResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: CSRF validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/account/me:
+    get:
+      summary: Get authenticated user snapshot
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Current user profile snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountMeResponse'
         '401':
           description: Unauthorized
           content:
@@ -62,7 +118,13 @@ paths:
     patch:
       summary: Update current user profile
       security:
-        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
       requestBody:
         required: true
         content:
@@ -88,6 +150,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: CSRF validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '502':
           description: Downstream profile service error
           content:
@@ -96,10 +164,10 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: __Host-sid
   schemas:
     StatusResponse:
       type: object
@@ -112,6 +180,21 @@ components:
       required: [version]
       properties:
         version:
+          type: string
+    AccountMeResponse:
+      type: object
+      required: [isAuthenticated, userId]
+      properties:
+        isAuthenticated:
+          type: boolean
+        userId:
+          type: string
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+        scope:
           type: string
     Me:
       type: object
@@ -128,6 +211,14 @@ components:
       type: object
       properties:
         displayName:
+          type: string
+    LogoutResponse:
+      type: object
+      required: [status, logoutUrl]
+      properties:
+        status:
+          type: string
+        logoutUrl:
           type: string
     ErrorResponse:
       type: object

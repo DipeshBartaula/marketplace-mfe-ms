@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"github.com/gin-gonic/gin"
 )
@@ -65,6 +66,24 @@ func classifyError(err error) apiError {
 				StatusCode: http.StatusBadGateway,
 				Code:       "profile_service_error",
 				Message:    "profile service unavailable",
+			}
+		}
+	}
+
+	var lErr *listing.APIError
+	if errors.As(err, &lErr) {
+		switch {
+		case lErr.StatusCode >= 400 && lErr.StatusCode < 500:
+			return apiError{
+				StatusCode: lErr.StatusCode,
+				Code:       "listing_service_client_error",
+				Message:    "listing service rejected the request",
+			}
+		default:
+			return apiError{
+				StatusCode: http.StatusBadGateway,
+				Code:       "listing_service_error",
+				Message:    "listing service unavailable",
 			}
 		}
 	}
