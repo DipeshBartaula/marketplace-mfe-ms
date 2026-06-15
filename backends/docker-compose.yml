@@ -35,7 +35,7 @@ services:
       - "8000:8000"
     volumes:
       - ./listing-service/uploads:/app/uploads
-      - ./listing-service/listings.db:/app/listings.db
+      - ./listing-service/data:/app/data
     restart: unless-stopped
 
   bff:
