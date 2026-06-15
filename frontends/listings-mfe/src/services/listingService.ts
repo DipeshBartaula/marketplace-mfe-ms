@@ -7,14 +7,20 @@ const getName = (value: any): string => {
     return value?.name ?? ""
 }
 
+const normalizeAssetUrl = (url: string): string => {
+    if (!url) return ""
+    if (/^(?:https?:|data:|blob:)/.test(url)) return url
+    return new URL(url, BASE_URL).toString()
+}
+
 const getImageUrl = (item: any): string => {
-    if (typeof item.image === "string") return item.image
+    if (typeof item.image === "string") return normalizeAssetUrl(item.image)
     if (!Array.isArray(item.images)) return ""
 
     const firstImage = item.images[0]
     if (!firstImage) return ""
-    if (typeof firstImage === "string") return firstImage
-    return firstImage.url ?? ""
+    if (typeof firstImage === "string") return normalizeAssetUrl(firstImage)
+    return normalizeAssetUrl(firstImage.url ?? "")
 }
 
 const getImageUrls = (item: any): string[] => {
@@ -22,6 +28,7 @@ const getImageUrls = (item: any): string[] => {
 
     return item.images
         .map((image: any) => (typeof image === "string" ? image : image?.url ?? ""))
+        .map(normalizeAssetUrl)
         .filter(Boolean)
 }
 
