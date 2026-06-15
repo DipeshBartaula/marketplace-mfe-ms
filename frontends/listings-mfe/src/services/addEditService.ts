@@ -1,4 +1,4 @@
-import { Listing } from './listingService';
+import { Listing } from '../types/listing'
 
 let mockListings: Listing[] = [
   {
