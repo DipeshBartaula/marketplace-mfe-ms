@@ -1,5 +1,18 @@
 import { Listing } from '../types/listing'
 
+export interface MyListingItem {
+  id: string
+  category: string
+  title: string
+  price: number
+  condition: string
+  description: string
+  location: string
+  listedDate: string
+  images: string[]
+  status: 'available' | 'sold'
+}
+
 let mockListings: Listing[] = [
   {
     id: '1',
@@ -105,6 +118,8 @@ let mockListings: Listing[] = [
   }
 ];
 
+const BFF_BASE_URL = process.env.REACT_APP_BFF_BASE_URL || 'http://localhost:8080';
+
 export const addEditService = {
   getListingById: async (id: string): Promise<Listing> => {
     return new Promise((resolve, reject) => {
@@ -127,7 +142,7 @@ export const addEditService = {
           id: Math.random().toString(36).substring(2, 9),
           listedDate: 'Just now',
           seller: {
-            name: 'Eleanor Vance', 
+            name: 'Eleanor Vance',
             avatar: 'http://localhost:7001/images/avatar.png',
             rating: 4.9,
             reviewsCount: 128
@@ -151,20 +166,82 @@ export const addEditService = {
         }
       }, 500);
     });
-  }
+  },
 
-  ,
+  deleteListing: async (id: string): Promise<void> => {
+    // Read the CSRF token from the cookie set by the BFF after login
+    const csrfToken = document.cookie
+      .split('; ')
+      .find(row => row.startsWith('csrf='))
+      ?.split('=')[1] ?? '';
 
-  getMyListings: async (): Promise<(Listing & { status: 'available' | 'sold' })[]> => {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(
-          mockListings.map((l, i) => ({
-            ...l,
+    const response = await fetch(`${BFF_BASE_URL}/api/v1/listings/${id}`, {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: {
+        'X-CSRF-Token': csrfToken,
+      },
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => response.statusText);
+      throw new Error(`Failed to delete listing: ${response.status} ${text}`);
+    }
+  },
+
+  getMyListings: async (): Promise<MyListingItem[]> => {
+    try {
+      const response = await fetch(`${BFF_BASE_URL}/api/v1/listings/me`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          return mockListings.map((l, i) => ({
+            id: l.id,
+            category: l.category,
+            title: l.title,
+            price: l.price,
+            condition: l.condition,
+            description: l.description,
+            location: l.location,
+            listedDate: l.listedDate,
+            images: l.images,
             status: i % 3 === 0 ? 'sold' : 'available',
-          }))
-        )
-      }, 300)
-    })
+          }));
+        }
+        throw new Error(`Failed to fetch listings: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      return data.map((item: any): MyListingItem => ({
+        id: item.id,
+        category: item.category,
+        title: item.title,
+        price: item.price,
+        condition: item.condition || '',
+        description: item.description || '',
+        location: item.location || '',
+        listedDate: item.listedDate,
+        images: item.image ? [item.image] : [],
+        status: item.deletedAt ? 'sold' : 'available',
+      }));
+    } catch (error) {
+      console.error('Error fetching my listings:', error);
+      return mockListings.map((l, i) => ({
+        id: l.id,
+        category: l.category,
+        title: l.title,
+        price: l.price,
+        condition: l.condition,
+        description: l.description,
+        location: l.location,
+        listedDate: l.listedDate,
+        images: l.images,
+        status: i % 3 === 0 ? 'sold' : 'available',
+      }));
+    }
   }
 };

@@ -2,15 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, Edit3, Trash2 } from 'lucide-react'
 import { Button, Card, Pagination } from '../components/ui'
-import { addEditService } from '../services/addEditService'
-import { Listing } from '../services/listingService'
-
-type MyListing = Listing & { status: 'available' | 'sold' }
+import { addEditService, MyListingItem } from '../services/addEditService'
 
 const PAGE_SIZE = 4
 
 export default function MyListings() {
-  const [listings, setListings] = useState<MyListing[]>([])
+  const [listings, setListings] = useState<MyListingItem[]>([])
   const [loading, setLoading] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const navigate = useNavigate()
@@ -39,9 +36,14 @@ export default function MyListings() {
     navigate(`/edit/${id}`)
   }
 
-  function handleDelete(e: React.MouseEvent, id: string) {
+  async function handleDelete(e: React.MouseEvent, id: string) {
     e.stopPropagation()
-    setListings((prev) => prev.filter((l) => l.id !== id))
+    try {
+      await addEditService.deleteListing(id)
+      setListings((prev) => prev.filter((l) => l.id !== id))
+    } catch (err) {
+      console.error('Failed to delete listing:', err)
+    }
   }
 
   const pageCount = Math.max(1, Math.ceil(listings.length / PAGE_SIZE))
@@ -93,7 +95,7 @@ export default function MyListings() {
               >
                 <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:gap-6">
                   <img
-                    src={listing.images?.[0] ?? listing.seller.avatar}
+                    src={listing.images?.[0] ?? ''}
                     alt={listing.title}
                     className="h-28 w-full rounded-3xl object-cover md:h-32 md:w-40"
                   />
