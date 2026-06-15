@@ -13,6 +13,19 @@ export interface MyListingItem {
   status: 'available' | 'sold'
 }
 
+export interface MyListingItem {
+  id: string
+  category: string
+  title: string
+  price: number
+  condition: string
+  description: string
+  location: string
+  listedDate: string
+  images: string[]
+  status: 'available' | 'sold'
+}
+
 let mockListings: Listing[] = [
   {
     id: '1',
