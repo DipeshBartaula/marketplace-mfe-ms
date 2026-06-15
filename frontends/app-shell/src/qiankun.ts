@@ -19,6 +19,12 @@ function getAuthSnapshot() {
     isLoading: shellAuth.state.isLoading,
     displayName: shellAuth.displayName.value,
     email: shellAuth.email.value,
+    firstName: shellAuth.firstName.value,
+    lastName: shellAuth.lastName.value,
+    nickname: shellAuth.nickname.value,
+    gender: shellAuth.gender.value,
+    language: shellAuth.language.value,
+    initials: shellAuth.initials.value,
   }
 }
 
@@ -29,6 +35,11 @@ function registerApps() {
       shellAuth.state.isLoading,
       shellAuth.displayName.value,
       shellAuth.email.value,
+      shellAuth.firstName.value,
+      shellAuth.lastName.value,
+      shellAuth.nickname.value,
+      shellAuth.gender.value,
+      shellAuth.language.value,
     ],
     notifyAuthListeners,
   )
@@ -43,6 +54,7 @@ function registerApps() {
         basePath: '/listings',
         getAuthSnapshot,
         login: () => shellAuth.login(),
+        refreshAuth: () => shellAuth.refresh(),
         subscribeToAuthChanges: (listener: () => void) => {
           authListeners.add(listener)
           return () => {
@@ -69,6 +81,7 @@ function registerApps() {
         basePath: '/account',
         getAuthSnapshot,
         login: () => shellAuth.login(),
+        refreshAuth: () => shellAuth.refresh(),
         subscribeToAuthChanges: (listener: () => void) => {
           authListeners.add(listener)
           return () => {

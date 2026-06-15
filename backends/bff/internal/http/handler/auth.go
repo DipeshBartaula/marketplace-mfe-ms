@@ -99,6 +99,11 @@ func (h *AuthHandler) Callback(c *gin.Context) {
 		identity.Subject,
 		identity.Email,
 		identity.DisplayName,
+		identity.FirstName,
+		identity.LastName,
+		identity.Nickname,
+		identity.Gender,
+		identity.Language,
 		identity.Scope,
 		tokens.AccessToken,
 		tokens.RefreshToken,
@@ -180,6 +185,21 @@ func (h *AuthHandler) resolveIdentityWithUserInfo(c *gin.Context, identity oidcc
 	}
 	if strings.TrimSpace(identity.DisplayName) == "" {
 		identity.DisplayName = firstNonEmpty(userInfo.Name, userInfo.PreferredUsername)
+	}
+	if strings.TrimSpace(identity.FirstName) == "" {
+		identity.FirstName = userInfo.GivenName
+	}
+	if strings.TrimSpace(identity.LastName) == "" {
+		identity.LastName = userInfo.FamilyName
+	}
+	if strings.TrimSpace(identity.Nickname) == "" {
+		identity.Nickname = userInfo.Nickname
+	}
+	if strings.TrimSpace(identity.Gender) == "" {
+		identity.Gender = userInfo.Gender
+	}
+	if strings.TrimSpace(identity.Language) == "" {
+		identity.Language = userInfo.Locale
 	}
 	return identity
 }

@@ -10,10 +10,20 @@ type Me struct {
 	ID          string `json:"id"`
 	Email       string `json:"email,omitempty"`
 	DisplayName string `json:"displayName,omitempty"`
+	FirstName   string `json:"firstName,omitempty"`
+	LastName    string `json:"lastName,omitempty"`
+	Nickname    string `json:"nickname,omitempty"`
+	Gender      string `json:"gender,omitempty"`
+	Language    string `json:"language,omitempty"`
 }
 
 type UpdateMeRequest struct {
 	DisplayName *string `json:"displayName,omitempty"`
+	FirstName   *string `json:"firstName,omitempty"`
+	LastName    *string `json:"lastName,omitempty"`
+	Nickname    *string `json:"nickname,omitempty"`
+	Gender      *string `json:"gender,omitempty"`
+	Language    *string `json:"language,omitempty"`
 }
 
 type Store interface {
@@ -67,6 +77,21 @@ func (s *MemoryStore) UpdateMe(_ context.Context, userID string, email string, r
 
 	if req.DisplayName != nil {
 		me.DisplayName = *req.DisplayName
+	}
+	if req.FirstName != nil {
+		me.FirstName = *req.FirstName
+	}
+	if req.LastName != nil {
+		me.LastName = *req.LastName
+	}
+	if req.Nickname != nil {
+		me.Nickname = *req.Nickname
+	}
+	if req.Gender != nil {
+		me.Gender = *req.Gender
+	}
+	if req.Language != nil {
+		me.Language = *req.Language
 	}
 	if me.Email == "" && email != "" {
 		me.Email = email

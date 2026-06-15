@@ -54,6 +54,11 @@ type Identity struct {
 	Subject     string
 	Email       string
 	DisplayName string
+	FirstName   string
+	LastName    string
+	Nickname    string
+	Gender      string
+	Language    string
 	Scope       string
 }
 
@@ -62,7 +67,22 @@ type UserInfo struct {
 	Email             string `json:"email,omitempty"`
 	Name              string `json:"name,omitempty"`
 	PreferredUsername string `json:"preferred_username,omitempty"`
+	GivenName         string `json:"given_name,omitempty"`
+	FamilyName        string `json:"family_name,omitempty"`
+	Nickname          string `json:"nickname,omitempty"`
+	Gender            string `json:"gender,omitempty"`
+	Locale            string `json:"locale,omitempty"`
 }
+
+type UpdateProfileRequest struct {
+	FirstName         string `json:"firstName"`
+	LastName          string `json:"lastName"`
+	DisplayName       string `json:"displayName"`
+	NickName          string `json:"nickName,omitempty"`
+	PreferredLanguage string `json:"preferredLanguage,omitempty"`
+	Gender            string `json:"gender,omitempty"`
+}
+
 
 type tokenResponse struct {
 	TokenSet
@@ -234,6 +254,12 @@ func (c *Client) ParseIdentity(tokens TokenSet) (Identity, error) {
 	if strings.TrimSpace(displayName) == "" {
 		displayName, _ = claims["preferred_username"].(string)
 	}
+	firstName, _ := claims["given_name"].(string)
+	lastName, _ := claims["family_name"].(string)
+	nickname, _ := claims["nickname"].(string)
+	gender, _ := claims["gender"].(string)
+	language, _ := claims["locale"].(string)
+	
 	scope := tokens.Scope
 	if scope == "" {
 		if claimScope, ok := claims["scope"].(string); ok {
@@ -247,6 +273,11 @@ func (c *Client) ParseIdentity(tokens TokenSet) (Identity, error) {
 		Subject:     subject,
 		Email:       strings.TrimSpace(email),
 		DisplayName: strings.TrimSpace(displayName),
+		FirstName:   strings.TrimSpace(firstName),
+		LastName:    strings.TrimSpace(lastName),
+		Nickname:    strings.TrimSpace(nickname),
+		Gender:      strings.TrimSpace(gender),
+		Language:    strings.TrimSpace(language),
 		Scope:       scope,
 	}, nil
 }
@@ -274,8 +305,50 @@ func (c *Client) FetchUserInfo(ctx context.Context, accessToken string) (UserInf
 	info.Email = strings.TrimSpace(info.Email)
 	info.Name = strings.TrimSpace(info.Name)
 	info.PreferredUsername = strings.TrimSpace(info.PreferredUsername)
+	info.GivenName = strings.TrimSpace(info.GivenName)
+	info.FamilyName = strings.TrimSpace(info.FamilyName)
+	info.Nickname = strings.TrimSpace(info.Nickname)
+	info.Gender = strings.TrimSpace(info.Gender)
+	info.Locale = strings.TrimSpace(info.Locale)
 	return info, nil
 }
+
+func (c *Client) UpdateProfile(ctx context.Context, accessToken string, update UpdateProfileRequest) error {
+	token := strings.TrimSpace(accessToken)
+	if token == "" {
+		return fmt.Errorf("access token is required")
+	}
+	profileURL := c.issuerURL + "/auth/v1/users/me/profile"
+
+	bodyBytes, err := json.Marshal(update)
+	if err != nil {
+		return fmt.Errorf("marshal profile update: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, profileURL, strings.NewReader(string(bodyBytes)))
+	if err != nil {
+		return fmt.Errorf("build profile update request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("profile update request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		var errResp struct {
+			Message string `json:"message"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&errResp)
+		return fmt.Errorf("profile update returned status %d: %s", resp.StatusCode, errResp.Message)
+	}
+
+	return nil
+}
+
 
 func (c *Client) fetchToken(ctx context.Context, form url.Values) (TokenSet, error) {
 	tokenURL := c.issuerURL + "/oauth/v2/token"

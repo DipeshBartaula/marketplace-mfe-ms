@@ -11,6 +11,11 @@ type Claims struct {
 	Scope        string
 	Email        string
 	DisplayName  string
+	FirstName    string
+	LastName     string
+	Nickname     string
+	Gender       string
+	Language     string
 	RawToken     string
 	AccessToken  string
 	RefreshToken string

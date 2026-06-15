@@ -5,11 +5,18 @@ type ShellAuthSnapshot = {
   isLoading: boolean
   displayName: string
   email: string | null
+  firstName: string | null
+  lastName: string | null
+  nickname: string | null
+  gender: string | null
+  language: string | null
+  initials: string | null
 }
 
 export type ShellAuthBridge = {
   getAuthSnapshot?: () => ShellAuthSnapshot
   login?: () => Promise<void>
+  refreshAuth?: () => Promise<void>
   subscribeToAuthChanges?: (listener: () => void) => (() => void) | void
 }
 
@@ -18,6 +25,12 @@ type ShellAuthState = {
   isAuthenticated: boolean
   displayName: string
   email: string
+  firstName: string
+  lastName: string
+  nickname: string
+  gender: string
+  language: string
+  initials: string
   error: string | null
 }
 
@@ -26,6 +39,12 @@ const state = reactive<ShellAuthState>({
   isAuthenticated: false,
   displayName: 'Guest',
   email: 'Not available',
+  firstName: '',
+  lastName: '',
+  nickname: '',
+  gender: '',
+  language: '',
+  initials: 'U',
   error: null,
 })
 
@@ -37,6 +56,12 @@ function applySnapshot(snapshot: ShellAuthSnapshot | null | undefined) {
   state.isLoading = Boolean(snapshot?.isLoading)
   state.displayName = snapshot?.displayName?.trim() || 'Guest'
   state.email = snapshot?.email?.trim() || 'Not available'
+  state.firstName = snapshot?.firstName?.trim() || ''
+  state.lastName = snapshot?.lastName?.trim() || ''
+  state.nickname = snapshot?.nickname?.trim() || ''
+  state.gender = snapshot?.gender?.trim() || ''
+  state.language = snapshot?.language?.trim() || ''
+  state.initials = snapshot?.initials?.trim() || 'U'
 }
 
 export function setShellAuthBridge(nextBridge: ShellAuthBridge) {
@@ -57,6 +82,11 @@ async function refresh() {
 
   try {
     state.error = null
+    // If the shell exposes a server-side refresh, call it first so the
+    // snapshot reflects the latest data from Zitadel / BFF.
+    if (typeof bridge.refreshAuth === 'function') {
+      await bridge.refreshAuth()
+    }
     applySnapshot(bridge.getAuthSnapshot())
   } catch (error) {
     state.error = toMessage(error)

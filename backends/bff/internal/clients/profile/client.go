@@ -14,10 +14,20 @@ type Me struct {
 	ID          string `json:"id"`
 	Email       string `json:"email,omitempty"`
 	DisplayName string `json:"displayName,omitempty"`
+	FirstName   string `json:"firstName,omitempty"`
+	LastName    string `json:"lastName,omitempty"`
+	Nickname    string `json:"nickname,omitempty"`
+	Gender      string `json:"gender,omitempty"`
+	Language    string `json:"language,omitempty"`
 }
 
 type UpdateMeRequest struct {
 	DisplayName *string `json:"displayName,omitempty"`
+	FirstName   *string `json:"firstName,omitempty"`
+	LastName    *string `json:"lastName,omitempty"`
+	Nickname    *string `json:"nickname,omitempty"`
+	Gender      *string `json:"gender,omitempty"`
+	Language    *string `json:"language,omitempty"`
 }
 
 type Client interface {

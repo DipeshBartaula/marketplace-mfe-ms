@@ -50,6 +50,20 @@ async function initialize() {
   return initializePromise
 }
 
+// Force re-fetch from BFF (use after profile updates)
+async function refresh() {
+  state.isLoading = true
+  try {
+    const user = await fetchMe()
+    setUser(user)
+    state.error = null
+  } catch (error) {
+    state.error = toMessage(error)
+  } finally {
+    state.isLoading = false
+  }
+}
+
 async function login() {
   state.error = null
   loginWithRedirect(currentReturnPath())
@@ -78,7 +92,17 @@ const displayName = computed(() => {
 })
 
 const email = computed(() => state.user?.email ?? '')
-const initials = computed(() => displayName.value.trim().charAt(0).toUpperCase() || 'U')
+const firstName = computed(() => state.user?.firstName ?? '')
+const lastName = computed(() => state.user?.lastName ?? '')
+const nickname = computed(() => state.user?.nickname ?? '')
+const gender = computed(() => state.user?.gender ?? '')
+const language = computed(() => state.user?.language ?? '')
+const initials = computed(() => {
+  if (firstName.value && lastName.value) {
+    return (firstName.value.charAt(0) + lastName.value.charAt(0)).toUpperCase()
+  }
+  return displayName.value.trim().charAt(0).toUpperCase() || 'U'
+})
 
 export function useAuth() {
   return {
@@ -86,8 +110,14 @@ export function useAuth() {
     isConfigured: true,
     displayName,
     email,
+    firstName,
+    lastName,
+    nickname,
+    gender,
+    language,
     initials,
     initialize,
+    refresh,
     login,
     logout,
   }

@@ -118,9 +118,14 @@ func SessionAuthMiddleware(manager *session.Manager) gin.HandlerFunc {
 
 		claims := auth.Claims{
 			Subject:      record.Subject,
+			Scope:        record.Scope,
 			Email:        record.Email,
 			DisplayName:  record.DisplayName,
-			Scope:        record.Scope,
+			FirstName:    record.FirstName,
+			LastName:     record.LastName,
+			Nickname:     record.Nickname,
+			Gender:       record.Gender,
+			Language:     record.Language,
 			AccessToken:  record.AccessToken,
 			RefreshToken: record.RefreshToken,
 			IDToken:      record.IDToken,

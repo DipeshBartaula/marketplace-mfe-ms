@@ -3,6 +3,11 @@ export type AuthMeResponse = {
   userId: string
   email?: string
   displayName?: string
+  firstName?: string
+  lastName?: string
+  nickname?: string
+  gender?: string
+  language?: string
   scope?: string
 }
 

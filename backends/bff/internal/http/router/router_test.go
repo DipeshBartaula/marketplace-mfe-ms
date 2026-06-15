@@ -498,7 +498,7 @@ func TestProfileClientErrorIsMappedToJSONError(t *testing.T) {
 
 func createTestSession(t *testing.T, manager *session.Manager) session.Record {
 	t.Helper()
-	record, err := manager.Create(context.Background(), "user-123", "user@example.com", "Sahaj", "openid profile", "access-token", "refresh-token", "id-token")
+	record, err := manager.Create(context.Background(), "user-123", "user@example.com", "Sahaj", "First", "Last", "Nick", "male", "en", "openid profile", "access-token", "refresh-token", "id-token")
 	if err != nil {
 		t.Fatalf("create test session: %v", err)
 	}
@@ -559,6 +559,16 @@ func newFakeOIDCServer(t *testing.T) *httptest.Server {
 				"expires_in":    3600,
 				"scope":         "openid profile email",
 			})
+		case "/oidc/v1/userinfo":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sub":                "user-123",
+				"email":              "user@example.com",
+				"name":               "User One",
+				"preferred_username": "userone",
+			})
+		case "/auth/v1/users/me/profile":
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -617,6 +627,9 @@ func newFakeOIDCServerWithUserInfo(t *testing.T, userInfoSuccess bool, includeID
 				"name":               "User Info Name",
 				"preferred_username": "userinfo.username",
 			})
+		case "/auth/v1/users/me/profile":
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

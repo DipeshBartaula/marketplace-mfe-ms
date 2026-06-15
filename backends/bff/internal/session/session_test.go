@@ -12,7 +12,7 @@ func TestManagerCreateAndGet(t *testing.T) {
 	fixedNow := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	manager.now = func() time.Time { return fixedNow }
 
-	record, err := manager.Create(context.Background(), "user-1", "user@example.com", "User One", "openid", "a", "r", "i")
+	record, err := manager.Create(context.Background(), "user-1", "user@example.com", "User One", "First", "Last", "Nick", "male", "en", "openid", "a", "r", "i")
 	if err != nil {
 		t.Fatalf("Create() err = %v", err)
 	}
@@ -36,7 +36,7 @@ func TestManagerExpiresByIdleTTL(t *testing.T) {
 	fixedNow := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	manager.now = func() time.Time { return fixedNow }
 
-	record, err := manager.Create(context.Background(), "user-1", "user@example.com", "User One", "openid", "a", "r", "i")
+	record, err := manager.Create(context.Background(), "user-1", "user@example.com", "User One", "First", "Last", "Nick", "male", "en", "openid", "a", "r", "i")
 	if err != nil {
 		t.Fatalf("Create() err = %v", err)
 	}
@@ -51,7 +51,7 @@ func TestManagerExpiresByIdleTTL(t *testing.T) {
 func TestManagerDelete(t *testing.T) {
 	store := NewMemoryStore()
 	manager := NewManager(store, 30*time.Minute, 24*time.Hour)
-	record, err := manager.Create(context.Background(), "user-1", "user@example.com", "User One", "openid", "a", "r", "i")
+	record, err := manager.Create(context.Background(), "user-1", "user@example.com", "User One", "First", "Last", "Nick", "male", "en", "openid", "a", "r", "i")
 	if err != nil {
 		t.Fatalf("Create() err = %v", err)
 	}
@@ -68,7 +68,7 @@ func TestManagerDelete(t *testing.T) {
 func TestManagerUpdateTokens(t *testing.T) {
 	store := NewMemoryStore()
 	manager := NewManager(store, 30*time.Minute, 24*time.Hour)
-	record, err := manager.Create(context.Background(), "user-1", "user@example.com", "User One", "openid", "a", "r", "i")
+	record, err := manager.Create(context.Background(), "user-1", "user@example.com", "User One", "First", "Last", "Nick", "male", "en", "openid", "a", "r", "i")
 	if err != nil {
 		t.Fatalf("Create() err = %v", err)
 	}
