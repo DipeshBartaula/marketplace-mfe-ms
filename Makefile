@@ -30,6 +30,11 @@ dev-profile:
 	set -a; source .env; set +a; \
 	go run ./cmd/server
 
+dev-listing:
+	@cd backends/listing-service; \
+	source venv/bin/activate; \
+	uvicorn app.main:app --reload
+
 dev-bff:
 	@cd backends/bff; \
 	set -a; source .env; set +a; \
@@ -43,20 +48,25 @@ dev-chat:
 dev-backends: check-env
 	@set -euo pipefail; \
 	profile_pid=""; \
+	listing_pid=""; \
 	bff_pid=""; \
 	chat_pid=""; \
 	cleanup() { \
 		if [[ -n "$$profile_pid" ]]; then kill "$$profile_pid" 2>/dev/null || true; fi; \
+		if [[ -n "$$listing_pid" ]]; then kill "$$listing_pid" 2>/dev/null || true; fi; \
 		if [[ -n "$$bff_pid" ]]; then kill "$$bff_pid" 2>/dev/null || true; fi; \
 		if [[ -n "$$chat_pid" ]]; then kill "$$chat_pid" 2>/dev/null || true; fi; \
 	}; \
 	trap cleanup INT TERM EXIT; \
 	( cd backends/profile-service; set -a; source .env; set +a; go run ./cmd/server ) & profile_pid=$$!; \
 	sleep 1; \
+	( cd backends/listing-service; source venv/bin/activate; uvicorn app.main:app --port 8000 ) & listing_pid=$$!; \
+	sleep 1; \
 	( cd backends/bff; set -a; source .env; set +a; go run ./cmd/server ) & bff_pid=$$!; \
 	sleep 1; \
 	( cd backends/chat-service; set -a; source .env; set +a; go run ./cmd/server ) & chat_pid=$$!; \
 	echo "profile-service pid=$$profile_pid"; \
+	echo "listing-service pid=$$listing_pid"; \
 	echo "bff pid=$$bff_pid"; \
 	echo "chat-service pid=$$chat_pid"; \
 	wait "$$profile_pid" "$$bff_pid" "$$chat_pid"

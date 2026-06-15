@@ -92,13 +92,26 @@ export default {
   devServer: {
     host: 'localhost',
     port: 7000,
-    historyApiFallback: true,
+    historyApiFallback: {
+      rewrites: [
+        { from: /^\/api\/.*$/, to: (context) => context.parsedUrl.pathname },
+        { from: /^\/auth\/.*$/, to: (context) => context.parsedUrl.pathname },
+        { from: /./, to: '/index.html' },
+      ],
+    },
     hot: true,
     open: false,
     static: {
       directory: path.resolve(__dirname, 'public'),
       watch: false,
     },
+    proxy: [
+      {
+        context: ['/api', '/auth'],
+        target: appConfig.BFF_BASE_URL,
+        changeOrigin: true,
+      },
+    ],
   },
   watchOptions: {
     poll: 1000,

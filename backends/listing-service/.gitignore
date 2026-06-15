@@ -1,0 +1,31 @@
+# Byte-compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments
+venv/
+env/
+.venv/
+.env
+
+# Project Specific
+listings.db
+data/*.db
+uploads/images/*
+!uploads/images/seed_jewelry.jpg
+!uploads/images/seed_leather.jpg
+!uploads/images/seed_watch.jpg
+
+# IDEs
+.idea/
+.vscode/
+
+# OS generated files
+.DS_Store
+.DS_Store?
+
+# Testing
+.pytest_cache/
+
+*.db
