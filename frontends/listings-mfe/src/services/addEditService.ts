@@ -118,7 +118,7 @@ let mockListings: Listing[] = [
   }
 ];
 
-const BFF_BASE_URL = process.env.REACT_APP_BFF_BASE_URL || 'http://localhost:8080';
+const BFF_BASE_URL = 'http://localhost:8080';
 
 export const addEditService = {
   getListingById: async (id: string): Promise<Listing> => {
