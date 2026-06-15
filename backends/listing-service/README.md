@@ -55,7 +55,7 @@ source venv/bin/activate  # macOS/Linux
 # Install dependencies
 pip install -r requirements.txt
 
-# Apply database migrations (creates listings.db and tables)
+# Apply database migrations (creates `data/listings.db` and tables)
 alembic upgrade head
 
 # Seed the database with initial categories and dummy data
@@ -103,5 +103,6 @@ This project follows a layered architecture to keep logic separated:
 * **`app/services/`**: Business logic layer. Mediates between controllers and repositories.
 * **`app/controllers/`**: FastAPI API routes. Defines endpoints and dependency injections.
 * **`app/utils/`**: Helper utilities (e.g., file saving).
+* **`data/`**: Local storage for the SQLite database file.
 * **`uploads/`**: Local storage for uploaded images.
 * **`seed.py`**: Script to pre-populate the database with categories, materials, and sample listings.
