@@ -149,7 +149,6 @@ export default function MyListings({ shellProps }: { shellProps?: ShellProps }) 
                       <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{listing.category}</p>
                         <h2 className="truncate text-xl font-semibold text-foreground">{listing.title}</h2>
-                        <p className="mt-2 text-sm leading-6 text-muted-foreground">{listing.description}</p>
                       </div>
                       <span
                         className={
@@ -163,10 +162,6 @@ export default function MyListings({ shellProps }: { shellProps?: ShellProps }) 
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                      <span>{listing.location}</span>
-                      <span>•</span>
-                      <span>{listing.condition}</span>
-                      <span>•</span>
                       <span>{listing.listedDate}</span>
                     </div>
                   </div>
