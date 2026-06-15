@@ -293,7 +293,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                     >
                       <img
                         alt={product.title}
-                        className="w-full h-full object-cover grayscale group-hover:scale-105 transition-transform duration-1000"
+                        className="w-full h-full object-cover transition-transform duration-1000"
                         src={product.image}
                       />
                     </div>
