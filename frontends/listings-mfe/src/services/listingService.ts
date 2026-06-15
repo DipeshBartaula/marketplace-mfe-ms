@@ -35,6 +35,24 @@ const normalizeAssetUrl = (url: string): string => {
   return new URL(url, ASSET_BASE_URL).toString()
 }
 
+const getStoredAssetUrl = (url: string): string => {
+  if (!url || /^(?:data:|blob:)/.test(url)) return url
+  if (!/^https?:/.test(url)) return url
+
+  try {
+    const parsedUrl = new URL(url)
+    const assetBaseUrl = new URL(ASSET_BASE_URL)
+
+    if (parsedUrl.origin !== assetBaseUrl.origin) {
+      return url
+    }
+
+    return `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`
+  } catch {
+    return url
+  }
+}
+
 const normalizeSeller = (seller: unknown): Seller => {
   if (seller && typeof seller === 'object') {
     const value = seller as Partial<Seller>
@@ -142,7 +160,7 @@ const buildListingFormData = (input: ListingMutationInput): FormData => {
   const formData = new FormData()
   const existingImageUrls = input.images
     .filter((image) => !image.file)
-    .map((image) => image.url)
+    .map((image) => getStoredAssetUrl(image.url))
     .filter(Boolean)
 
   formData.append(
