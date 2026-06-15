@@ -22,3 +22,5 @@ listings.db
 
 # Testing
 .pytest_cache/
+
+*.db
