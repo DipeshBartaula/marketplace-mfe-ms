@@ -2,32 +2,51 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, Edit3, Trash2 } from 'lucide-react'
 import { Button, Card, Pagination } from '../components/ui'
-import { addEditService } from '../services/addEditService'
-import { Listing } from '../services/listingService'
+import { RequireSignIn } from '../components/auth/RequireSignIn'
+import { type ShellProps, useShellAuth } from '../lib/shellAuth'
+import { listingService } from '../services/listingService'
+import type { Listing } from '../types/listing'
 
 type MyListing = Listing & { status: 'available' | 'sold' }
 
 const PAGE_SIZE = 4
 
-export default function MyListings() {
+export default function MyListings({ shellProps }: { shellProps?: ShellProps }) {
   const [listings, setListings] = useState<MyListing[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const navigate = useNavigate()
+  const { isAuthenticated, isAuthLoading } = useShellAuth(shellProps)
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      setLoading(false)
+      setListings([])
+      return
+    }
+
     let mounted = true
-    addEditService
+    setLoading(true)
+    setError(null)
+    listingService
       .getMyListings()
       .then((data) => {
         if (mounted) setListings(data)
+      })
+      .catch((err: unknown) => {
+        if (mounted) {
+          setError(err instanceof Error ? err.message : 'Failed to load your listings.')
+        }
       })
       .finally(() => mounted && setLoading(false))
 
     return () => {
       mounted = false
     }
-  }, [])
+  }, [isAuthenticated, isAuthLoading])
 
   function handleView(e: React.MouseEvent, id: string) {
     e.stopPropagation()
@@ -39,9 +58,18 @@ export default function MyListings() {
     navigate(`/edit/${id}`)
   }
 
-  function handleDelete(e: React.MouseEvent, id: string) {
+  async function handleDelete(e: React.MouseEvent, id: string) {
     e.stopPropagation()
-    setListings((prev) => prev.filter((l) => l.id !== id))
+    setDeletingId(id)
+
+    try {
+      await listingService.deleteListing(id)
+      setListings((prev) => prev.filter((l) => l.id !== id))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete listing.')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   const pageCount = Math.max(1, Math.ceil(listings.length / PAGE_SIZE))
@@ -57,6 +85,24 @@ export default function MyListings() {
 
   function handleNextPage() {
     setCurrentPage((page) => Math.min(pageCount, page + 1))
+  }
+
+  if (isAuthLoading || loading) {
+    return (
+      <main className="min-h-screen bg-background text-foreground flex items-center justify-center">
+        <p>Loading your listings…</p>
+      </main>
+    )
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <RequireSignIn
+        shellProps={shellProps}
+        title="Sign in to manage your listings"
+        description="Your listings are tied to your account, so we need an authenticated session before we can load them."
+      />
+    )
   }
 
   return (
@@ -78,8 +124,8 @@ export default function MyListings() {
         </div>
       </div>
 
-      {loading ? (
-        <p>Loading your listings…</p>
+      {error ? (
+        <p className="text-destructive">{error}</p>
       ) : listings.length === 0 ? (
         <p>You haven't posted any listings yet.</p>
       ) : (
@@ -132,7 +178,13 @@ export default function MyListings() {
                     <Button variant="secondary" size="sm" className="w-full justify-center" onClick={(e) => handleEdit(e, listing.id)}>
                       <Edit3 className="mr-2" /> Edit
                     </Button>
-                    <Button variant="destructive" size="sm" className="w-full justify-center" onClick={(e) => handleDelete(e, listing.id)}>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      className="w-full justify-center"
+                      onClick={(e) => void handleDelete(e, listing.id)}
+                      disabled={deletingId === listing.id}
+                    >
                       <Trash2 className="mr-2" /> Delete
                     </Button>
                   </div>

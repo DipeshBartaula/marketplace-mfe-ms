@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Moon, Sun, Plus } from 'lucide-vue-next'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,10 +10,13 @@ import { useTheme } from '@/composables/useTheme'
 
 const auth = useAuth()
 const theme = useTheme()
-const router = useRouter()
 const isDarkTheme = computed(() => theme.isDark.value)
 const isProfileMenuOpen = ref(false)
 const profileMenuRoot = ref<HTMLElement | null>(null)
+
+function navigateTo(path: string) {
+  window.location.assign(path)
+}
 
 onMounted(() => {
   void auth.initialize()
@@ -55,7 +58,7 @@ function handleOutsideProfileMenuClick(event: MouseEvent) {
 
 async function goToAccount() {
   isProfileMenuOpen.value = false
-  await router.push('/account')
+  navigateTo('/account')
 }
 
 async function goToAddProduct() {
@@ -63,7 +66,7 @@ async function goToAddProduct() {
   if (!auth.isConfigured || auth.state.isLoading) return
 
   if (auth.state.isAuthenticated) {
-    await router.push('/listings/add')
+    navigateTo('/listings/add')
     return
   }
 
@@ -72,7 +75,7 @@ async function goToAddProduct() {
 
 async function goToMyListings() {
   isProfileMenuOpen.value = false
-  await router.push('/listings/my-listings')
+  navigateTo('/listings/my-listings')
 }
 
 async function onLogoutClick() {
