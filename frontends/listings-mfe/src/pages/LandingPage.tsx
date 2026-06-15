@@ -2,13 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { Badge, Button, Card, Input, Select } from "../components/ui";
+import { signInWithShell, type ShellProps } from "../lib/shellAuth";
 import { listingService } from "../services/listingService";
 import type { ListingPreview } from "../types/listing";
-
-type ShellProps = {
-  getAuthSnapshot?: () => { isAuthenticated: boolean }
-  login?: () => Promise<void> | void
-}
 
 export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
   const navigate = useNavigate()
@@ -19,13 +15,19 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [products, setProducts] = useState<ListingPreview[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null)
   const itemsPerPage = 8;
 
   useEffect(() => {
     setLoading(true);
+    setError(null)
     listingService
       .getListings()
       .then((data) => setProducts(data))
+      .catch((err: unknown) => {
+        setProducts([])
+        setError(err instanceof Error ? err.message : 'Failed to load listings.')
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -105,12 +107,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
       return
     }
 
-    if (shellProps?.login) {
-      await shellProps.login()
-      return
-    }
-
-    window.location.assign('/account')
+    await signInWithShell(shellProps)
   }
 
   if (loading) {
@@ -119,6 +116,14 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
         <p className="text-lg text-muted-foreground animate-pulse">
           Loading featured artifacts...
         </p>
+      </main>
+    )
+  }
+
+  if (error) {
+    return (
+      <main className="min-h-screen bg-background text-foreground px-6 py-10 flex items-center justify-center">
+        <p className="text-lg text-destructive">{error}</p>
       </main>
     )
   }

@@ -9,18 +9,42 @@ export default function ListingDetails() {
   const { id } = useParams()
   const [listing, setListing] = useState<Listing | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [carouselOpen, setCarouselOpen] = useState(false)
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
 
   useEffect(() => {
-    if (!id) return
-    
+    if (!id) {
+      setListing(null)
+      setError('Listing not found.')
+      setLoading(false)
+      return
+    }
+
+    let mounted = true
+
     setLoading(true)
+    setError(null)
+
     listingService.getListingById(id)
       .then((data) => {
+        if (!mounted) return
         setListing(data)
-        setLoading(false)
       })
+      .catch((err: unknown) => {
+        if (!mounted) return
+        setListing(null)
+        setError(err instanceof Error ? err.message : 'Failed to load listing.')
+      })
+      .finally(() => {
+        if (mounted) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      mounted = false
+    }
   }, [id])
 
   if (loading) {
@@ -31,10 +55,10 @@ export default function ListingDetails() {
     )
   }
 
-  if (!listing) {
+  if (error || !listing) {
     return (
       <main className="min-h-screen bg-background text-foreground px-6 py-10 flex items-center justify-center">
-        <p className="text-lg text-destructive">Listing not found.</p>
+        <p className="text-lg text-destructive">{error ?? 'Listing not found.'}</p>
       </main>
     )
   }

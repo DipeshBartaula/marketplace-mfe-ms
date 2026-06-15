@@ -1,7 +1,26 @@
 const path = require('path')
+const fs = require('fs')
 const HtmlWebpackPlugin = require('html-webpack-plugin')
 const CopyWebpackPlugin = require('copy-webpack-plugin')
 const packageName = require('./package.json').name
+const dotEnvPath = path.resolve(__dirname, '.env')
+const dotEnvValues = fs.existsSync(dotEnvPath)
+  ? Object.fromEntries(
+      fs
+        .readFileSync(dotEnvPath, 'utf8')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith('#') && line.includes('='))
+        .map((line) => {
+          const index = line.indexOf('=')
+          const key = line.slice(0, index).trim()
+          const value = line.slice(index + 1).trim().replace(/^['"]|['"]$/g, '')
+          return [key, value]
+        }),
+    )
+  : {}
+const env = { ...dotEnvValues, ...process.env }
+const bffTarget = env.BFF_BASE_URL || 'http://localhost:8080'
 
 module.exports = {
   entry: path.resolve(__dirname, 'src/index.tsx'),
@@ -71,6 +90,13 @@ module.exports = {
       directory: path.resolve(__dirname, 'public'),
       watch: false,
     },
+    proxy: [
+      {
+        context: ['/api', '/auth'],
+        target: bffTarget,
+        changeOrigin: true,
+      },
+    ],
   },
   watchOptions: {
     poll: 1000,

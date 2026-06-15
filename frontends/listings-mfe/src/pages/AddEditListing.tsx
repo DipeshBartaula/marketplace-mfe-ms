@@ -1,131 +1,234 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useForm, Controller } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { UploadCloud, X, Loader2, Image as ImageIcon, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { addEditService } from '../services/addEditService';
-import { Listing } from '../services/listingService';
+import React, { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import * as z from 'zod'
+import { ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, UploadCloud, X } from 'lucide-react'
+import { RequireSignIn } from '../components/auth/RequireSignIn'
+import { Button } from '../components/ui/button'
+import { type ShellProps, useShellAuth } from '../lib/shellAuth'
+import { listingService } from '../services/listingService'
+import type { TaxonomyOption } from '../types/listing'
+import type { ListingImageValue } from '../types/listingForm'
 
 const listingSchema = z.object({
   title: z.string().min(1, 'Title is required'),
-  category: z.string().min(1, 'Category is required'),
-  price: z.number({ invalid_type_error: "Price must be a number" }).min(0, 'Price must be positive'),
+  categoryId: z.number().int().positive('Category is required'),
+  materialId: z.number().int().positive('Material is required'),
+  price: z.number({ error: 'Price must be a number' }).finite('Price must be a number').min(0, 'Price must be positive'),
   condition: z.string().min(1, 'Condition is required'),
   location: z.string().min(1, 'Location is required'),
   description: z.string().min(10, 'Description must be at least 10 characters'),
-  images: z.array(z.string()).min(1, 'At least one image is required'),
-});
+  images: z.array(z.object({
+    url: z.string().min(1),
+    file: z.any().optional(),
+    name: z.string().optional(),
+  })).min(1, 'At least one image is required'),
+})
 
-type ListingFormData = z.infer<typeof listingSchema>;
+type ListingFormData = z.infer<typeof listingSchema>
 
-export default function AddEditListing() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const isEditMode = !!id;
-  const [loading, setLoading] = useState(isEditMode);
-  const [submitting, setSubmitting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [carouselOpen, setCarouselOpen] = useState(false);
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+const conditionOptions = ['New', 'Excellent', 'Good', 'Fair']
+const defaultValues: ListingFormData = {
+  title: '',
+  categoryId: 0,
+  materialId: 0,
+  price: 0.00,
+  condition: '',
+  location: '',
+  description: '',
+  images: [],
+}
+
+const revokePreview = (image?: ListingImageValue) => {
+  if (image?.file && image.url.startsWith('blob:')) {
+    URL.revokeObjectURL(image.url)
+  }
+}
+
+export default function AddEditListing({ shellProps }: { shellProps?: ShellProps }) {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const isEditMode = Boolean(id)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const imageCleanupRef = useRef<ListingImageValue[]>([])
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [pageError, setPageError] = useState<string | null>(null)
+  const [categories, setCategories] = useState<TaxonomyOption[]>([])
+  const [materials, setMaterials] = useState<TaxonomyOption[]>([])
+  const [carouselOpen, setCarouselOpen] = useState(false)
+  const [currentImageIndex, setCurrentImageIndex] = useState(0)
+  const { isAuthenticated, isAuthLoading } = useShellAuth(shellProps)
 
   const {
     register,
     handleSubmit,
-    control,
+    reset,
     setValue,
     watch,
     formState: { errors },
   } = useForm<ListingFormData>({
     resolver: zodResolver(listingSchema),
-    defaultValues: {
-      title: '',
-      category: '',
-      price: undefined,
-      condition: '',
-      location: '',
-      description: '',
-      images: [],
-    },
-  });
+    defaultValues,
+  })
 
-  const watchImages = watch('images');
+  const watchImages = watch('images')
 
   useEffect(() => {
-    if (isEditMode && id) {
-      addEditService.getListingById(id)
-        .then((data) => {
-          setValue('title', data.title);
-          setValue('category', data.category);
-          setValue('price', data.price);
-          setValue('condition', data.condition);
-          setValue('location', data.location);
-          setValue('description', data.description);
-          setValue('images', data.images);
-          setLoading(false);
-        })
-        .catch(() => {
-          navigate('/'); // Redirect if not found
-        });
+    imageCleanupRef.current = watchImages
+  }, [watchImages])
+
+  useEffect(() => {
+    return () => {
+      imageCleanupRef.current.forEach((image) => revokePreview(image))
     }
-  }, [id, isEditMode, setValue, navigate]);
+  }, [])
+
+  useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      imageCleanupRef.current.forEach((image) => revokePreview(image))
+      imageCleanupRef.current = []
+      reset(defaultValues)
+      setCategories([])
+      setMaterials([])
+      setPageError(null)
+      setCarouselOpen(false)
+      setCurrentImageIndex(0)
+      setLoading(false)
+      return
+    }
+
+    let mounted = true
+
+    const loadPage = async () => {
+      setLoading(true)
+      setPageError(null)
+
+      try {
+        const [categoryData, materialData, listing] = await Promise.all([
+          listingService.getCategories(),
+          listingService.getMaterials(),
+          isEditMode && id ? listingService.getListingById(id) : Promise.resolve(null),
+        ])
+
+        if (!mounted) return
+
+        setCategories(categoryData)
+        setMaterials(materialData)
+
+        if (listing) {
+          setValue('title', listing.title)
+          setValue('categoryId', listing.categoryId)
+          setValue('materialId', listing.materialId)
+          setValue('price', listing.price)
+          setValue('condition', listing.condition)
+          setValue('location', listing.location)
+          setValue('description', listing.description)
+          setValue(
+            'images',
+            listing.images.map((url) => ({ url })),
+            { shouldValidate: true },
+          )
+        }
+      } catch (error) {
+        if (!mounted) return
+
+        const message = error instanceof Error ? error.message : 'Failed to load listing form.'
+        setPageError(message)
+      } finally {
+        if (mounted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadPage()
+
+    return () => {
+      mounted = false
+    }
+  }, [id, isAuthenticated, isAuthLoading, isEditMode, reset, setValue])
 
   const onSubmit = async (data: ListingFormData) => {
-    setSubmitting(true);
+    setSubmitting(true)
+    setPageError(null)
+
     try {
       if (isEditMode && id) {
-        await addEditService.updateListing(id, data);
-        navigate(`/${id}`);
-      } else {
-        const newListing = await addEditService.createListing(data);
-        navigate(`/${newListing.id}`);
+        const updatedListing = await listingService.updateListing(id, data)
+        navigate(`/${updatedListing.id}`)
+        return
       }
+
+      const newListing = await listingService.createListing(data)
+      navigate(`/${newListing.id}`)
     } catch (error) {
-      console.error('Failed to save listing', error);
-      setSubmitting(false);
+      setPageError(error instanceof Error ? error.message : 'Failed to save listing.')
+      setSubmitting(false)
     }
-  };
+  }
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const newImages = Array.from(e.target.files).map((file) => URL.createObjectURL(file));
-      setValue('images', [...watchImages, ...newImages], { shouldValidate: true });
-    }
-  };
+    if (!e.target.files?.length) return
+
+    const newImages = Array.from(e.target.files).map((file) => ({
+      url: URL.createObjectURL(file),
+      file,
+      name: file.name,
+    }))
+
+    setValue('images', [...watchImages, ...newImages], { shouldValidate: true })
+    e.target.value = ''
+  }
 
   const removeImage = (indexToRemove: number) => {
+    const imageToRemove = watchImages[indexToRemove]
+    revokePreview(imageToRemove)
+
     setValue(
       'images',
       watchImages.filter((_, index) => index !== indexToRemove),
-      { shouldValidate: true }
-    );
-  };
+      { shouldValidate: true },
+    )
+  }
 
   const openCarousel = (index: number) => {
-    setCurrentImageIndex(index);
-    setCarouselOpen(true);
-  };
+    setCurrentImageIndex(index)
+    setCarouselOpen(true)
+  }
 
   const nextImage = () => {
-    setCurrentImageIndex((prev) => (prev + 1) % watchImages.length);
-  };
+    setCurrentImageIndex((prev) => (prev + 1) % watchImages.length)
+  }
 
   const prevImage = () => {
-    setCurrentImageIndex((prev) => (prev - 1 + watchImages.length) % watchImages.length);
-  };
+    setCurrentImageIndex((prev) => (prev - 1 + watchImages.length) % watchImages.length)
+  }
 
-  if (loading) {
+  if (isAuthLoading || loading) {
     return (
       <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
-    );
+    )
   }
 
-  const inputClassName = "flex h-12 w-full rounded-md border border-input bg-background px-4 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors";
-  const labelClassName = "block text-sm font-semibold text-foreground mb-2";
-  const errorClassName = "text-sm text-destructive mt-1 font-medium";
+  if (!isAuthenticated) {
+    return (
+      <RequireSignIn
+        shellProps={shellProps}
+        title="Sign in to create or edit listings"
+        description="Posting inventory is a protected action, so we need your authenticated seller session before saving anything."
+      />
+    )
+  }
+
+  const inputClassName =
+    'flex h-12 w-full rounded-md border border-input bg-background px-4 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors'
+  const labelClassName = 'block text-sm font-semibold text-foreground mb-2'
+  const errorClassName = 'text-sm text-destructive mt-1 font-medium'
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
@@ -140,7 +243,6 @@ export default function AddEditListing() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-          {/* Images Section */}
           <div className="space-y-4 bg-card p-6 rounded-xl border border-border">
             <h2 className="text-xl font-serif font-bold text-foreground flex items-center gap-2">
               <ImageIcon className="w-5 h-5 text-primary" /> Product Images
@@ -149,15 +251,18 @@ export default function AddEditListing() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
               {watchImages.map((img, idx) => (
-                <div key={idx} className="relative aspect-square rounded-lg overflow-hidden border border-border group cursor-pointer">
-                  <img src={img} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                <div key={`${img.url}-${idx}`} className="relative aspect-square rounded-lg overflow-hidden border border-border group cursor-pointer">
+                  <img src={img.url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
                   <div
                     className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
                     onClick={() => openCarousel(idx)}
                   >
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); removeImage(idx); }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        removeImage(idx)
+                      }}
                       className="p-2 bg-destructive text-destructive-foreground rounded-full hover:scale-110 transition-transform cursor-pointer shadow-lg"
                     >
                       <X className="w-4 h-4" />
@@ -187,7 +292,6 @@ export default function AddEditListing() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Left Column */}
             <div className="space-y-6">
               <div>
                 <label htmlFor="title" className={labelClassName}>Title</label>
@@ -202,15 +306,37 @@ export default function AddEditListing() {
               </div>
 
               <div>
-                <label htmlFor="category" className={labelClassName}>Category</label>
-                <input
-                  id="category"
-                  type="text"
-                  placeholder="e.g. Antiques, Electronics"
+                <label htmlFor="categoryId" className={labelClassName}>Category</label>
+                <select
+                  id="categoryId"
                   className={inputClassName}
-                  {...register('category')}
-                />
-                {errors.category && <p className={errorClassName}>{errors.category.message}</p>}
+                  {...register('categoryId', { valueAsNumber: true })}
+                >
+                  <option value={0}>Select a category...</option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+                {errors.categoryId && <p className={errorClassName}>{errors.categoryId.message}</p>}
+              </div>
+
+              <div>
+                <label htmlFor="materialId" className={labelClassName}>Material</label>
+                <select
+                  id="materialId"
+                  className={inputClassName}
+                  {...register('materialId', { valueAsNumber: true })}
+                >
+                  <option value={0}>Select a material...</option>
+                  {materials.map((material) => (
+                    <option key={material.id} value={material.id}>
+                      {material.name}
+                    </option>
+                  ))}
+                </select>
+                {errors.materialId && <p className={errorClassName}>{errors.materialId.message}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -228,31 +354,26 @@ export default function AddEditListing() {
                 </div>
                 <div>
                   <label htmlFor="condition" className={labelClassName}>Condition</label>
-                  <select
-                    id="condition"
-                    className={inputClassName}
-                    {...register('condition')}
-                  >
+                  <select id="condition" className={inputClassName} {...register('condition')}>
                     <option value="">Select...</option>
-                    <option value="New">New</option>
-                    <option value="Like New">Like New</option>
-                    <option value="Excellent Condition">Excellent Condition</option>
-                    <option value="Good">Good</option>
-                    <option value="Fair">Fair</option>
+                    {conditionOptions.map((condition) => (
+                      <option key={condition} value={condition}>
+                        {condition}
+                      </option>
+                    ))}
                   </select>
                   {errors.condition && <p className={errorClassName}>{errors.condition.message}</p>}
                 </div>
               </div>
             </div>
 
-            {/* Right Column */}
             <div className="space-y-6">
               <div>
                 <label htmlFor="location" className={labelClassName}>Location</label>
                 <input
                   id="location"
                   type="text"
-                  placeholder="e.g. Portland, OR"
+                  placeholder="e.g. Berlin, Germany"
                   className={inputClassName}
                   {...register('location')}
                 />
@@ -271,6 +392,12 @@ export default function AddEditListing() {
               </div>
             </div>
           </div>
+
+          {pageError && (
+            <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              {pageError}
+            </div>
+          )}
 
           <div className="pt-6 border-t border-border flex items-center justify-end gap-4">
             <Button
@@ -300,7 +427,6 @@ export default function AddEditListing() {
         </form>
       </main>
 
-      {/* Carousel Modal */}
       {carouselOpen && watchImages.length > 0 && (
         <div className="fixed inset-0 z-50 bg-background/90 backdrop-blur-md flex items-center justify-center p-4 md:p-12">
           <button
@@ -314,14 +440,17 @@ export default function AddEditListing() {
           <div className="relative w-full h-full flex flex-col items-center justify-center max-w-6xl">
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); prevImage(); }}
+              onClick={(e) => {
+                e.stopPropagation()
+                prevImage()
+              }}
               className="absolute left-0 z-50 p-4 bg-card/80 hover:bg-card border border-border text-foreground rounded-full shadow-lg transition-colors backdrop-blur-sm -translate-x-2 md:-translate-x-6 cursor-pointer"
             >
               <ChevronLeft className="w-8 h-8" />
             </button>
 
             <img
-              src={watchImages[currentImageIndex]}
+              src={watchImages[currentImageIndex]?.url}
               alt={`Gallery Image ${currentImageIndex + 1}`}
               className="max-w-full max-h-[85vh] object-contain drop-shadow-2xl rounded-lg"
               onClick={(e) => e.stopPropagation()}
@@ -329,7 +458,10 @@ export default function AddEditListing() {
 
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); nextImage(); }}
+              onClick={(e) => {
+                e.stopPropagation()
+                nextImage()
+              }}
               className="absolute right-0 z-50 p-4 bg-card/80 hover:bg-card border border-border text-foreground rounded-full shadow-lg transition-colors backdrop-blur-sm translate-x-2 md:translate-x-6 cursor-pointer"
             >
               <ChevronRight className="w-8 h-8" />
@@ -342,5 +474,5 @@ export default function AddEditListing() {
         </div>
       )}
     </div>
-  );
+  )
 }
