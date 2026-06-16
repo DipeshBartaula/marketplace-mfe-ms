@@ -1,251 +1,247 @@
-export interface Seller {
-  name: string
-  avatar: string
-  rating: number
-  reviewsCount: number
+import type {
+  Listing,
+  ListingApiResponse,
+  ListingPreviewApiResponse,
+  ListingPreview,
+  Seller,
+  TaxonomyOption,
+} from '../types/listing'
+import type { ListingImageValue, ListingMutationInput } from '../types/listingForm'
+
+const API_BASE_URL = '/api/v1/listings'
+const ASSET_BASE_URL = 'http://localhost:8000'
+const DEFAULT_AVATAR = '/images/avatar.png'
+
+const getName = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (value && typeof value === 'object' && 'name' in value) {
+    return String((value as { name?: unknown }).name ?? '')
+  }
+  return ''
 }
 
-export type BadgePosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
-
-export interface ListingPreview {
-  id: string
-  title: string
-  category: string
-  material: string
-  price: number
-  image: string
-  badge?: string | null
-  badgePosition?: BadgePosition | null
+const getCookieValue = (name: string): string => {
+  const needle = `${name}=`
+  return document.cookie
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(needle))
+    ?.slice(needle.length) ?? ''
 }
 
-export interface Listing {
-  id: string
-  category: string
-  title: string
-  price: number
-  condition: string
-  description: string
-  location: string
-  listedDate: string
-  images: string[]
-  seller: Seller
+const normalizeAssetUrl = (url: string): string => {
+  if (!url) return ''
+  if (/^(?:https?:|data:|blob:)/.test(url)) return url
+  return new URL(url, ASSET_BASE_URL).toString()
 }
+
+const getStoredAssetUrl = (url: string): string => {
+  if (!url || /^(?:data:|blob:)/.test(url)) return url
+  if (!/^https?:/.test(url)) return url
+
+  try {
+    const parsedUrl = new URL(url)
+    const assetBaseUrl = new URL(ASSET_BASE_URL)
+
+    if (parsedUrl.origin !== assetBaseUrl.origin) {
+      return url
+    }
+
+    return `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`
+  } catch {
+    return url
+  }
+}
+
+const normalizeSeller = (seller: unknown): Seller => {
+  if (seller && typeof seller === 'object') {
+    const value = seller as Partial<Seller>
+    return {
+      name: value.name ?? 'Seller',
+      avatar: value.avatar ?? DEFAULT_AVATAR,
+      rating: value.rating ?? 0,
+      reviewsCount: value.reviewsCount ?? 0,
+    }
+  }
+
+  const sellerId = typeof seller === 'string' ? seller : ''
+  return {
+    name: sellerId ? `Seller ${sellerId.slice(0, 8)}` : 'Seller',
+    avatar: DEFAULT_AVATAR,
+    rating: 0,
+    reviewsCount: 0,
+  }
+}
+
+const getImageUrls = (item: { images?: unknown }): string[] => {
+  if (!Array.isArray(item.images)) return []
+
+  return item.images
+    .map((image) => {
+      if (typeof image === 'string') return image
+      if (image && typeof image === 'object' && 'url' in image) {
+        return String((image as { url?: unknown }).url ?? '')
+      }
+      return ''
+    })
+    .map(normalizeAssetUrl)
+    .filter(Boolean)
+}
+
+const normalizeListing = (item: ListingApiResponse): Listing => ({
+  id: item.id,
+  categoryId: Number(item.categoryId ?? item.category_id ?? 0),
+  category: getName(item.category),
+  materialId: Number(item.materialId ?? item.material_id ?? 0),
+  material: getName(item.material),
+  title: item.title,
+  price: Number(item.price),
+  condition: item.condition,
+  description: item.description ?? '',
+  location: item.location,
+  listedDate: item.listedDate,
+  images: getImageUrls(item),
+  seller: normalizeSeller(item.seller),
+})
+
+const extractErrorMessage = async (response: Response): Promise<string> => {
+  const contentType = response.headers.get('content-type') ?? ''
+  if (contentType.includes('text/html')) {
+    return `Received HTML instead of JSON from ${response.url || 'the listings API'}`
+  }
+
+  try {
+    const data = await response.json()
+    if (typeof data?.message === 'string' && data.message.length > 0) return data.message
+    if (typeof data?.detail === 'string' && data.detail.length > 0) return data.detail
+    if (typeof data?.error === 'string' && data.error.length > 0) return data.error
+  } catch {
+    // Ignore JSON parsing errors and fall back to the status text.
+  }
+
+  return `${response.status} ${response.statusText}`.trim()
+}
+
+type RequestJsonOptions = RequestInit & {
+  includeCsrf?: boolean
+}
+
+const requestJson = async <T>(input: RequestInfo | URL, options: RequestJsonOptions = {}): Promise<T> => {
+  const { includeCsrf = false, headers, ...init } = options
+  const requestHeaders = new Headers(headers)
+
+  if (includeCsrf) {
+    const csrfToken = getCookieValue('csrf')
+    if (csrfToken) {
+      requestHeaders.set('X-CSRF-Token', csrfToken)
+    }
+  }
+
+  const response = await fetch(input, {
+    credentials: 'include',
+    headers: requestHeaders,
+    ...init,
+  })
+
+  const contentType = response.headers.get('content-type') ?? ''
+
+  if (!response.ok) {
+    throw new Error(await extractErrorMessage(response))
+  }
+
+  if (contentType.includes('text/html')) {
+    throw new Error(`Received HTML instead of JSON from ${response.url || 'the listings API'}`)
+  }
+
+  return (await response.json()) as T
+}
+
+const buildListingFormData = (input: ListingMutationInput): FormData => {
+  const formData = new FormData()
+  const existingImageUrls = input.images
+    .filter((image) => !image.file)
+    .map((image) => getStoredAssetUrl(image.url))
+    .filter(Boolean)
+
+  formData.append(
+    'listing_data',
+    JSON.stringify({
+      title: input.title,
+      category_id: input.categoryId,
+      material_id: input.materialId,
+      price: input.price,
+      condition: input.condition,
+      description: input.description,
+      location: input.location,
+      image_urls: existingImageUrls,
+    }),
+  )
+
+  input.images
+    .filter((image) => image.file)
+    .forEach((image, index) => {
+      formData.append('images', image.file as File, image.name ?? `upload-${index}`)
+    })
+
+  return formData
+}
+
+const fetchMutation = async <T>(url: string, method: 'POST' | 'PUT' | 'DELETE', body?: FormData): Promise<T> =>
+  requestJson<T>(url, {
+    method,
+    body,
+    includeCsrf: true,
+  })
 
 export const listingService = {
-  getFeaturedListings: async (): Promise<ListingPreview[]> => {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve([
-          {
-            id: '1',
-            title: 'Aethelgard Chrono',
-            category: 'WATCHES',
-            material: 'STEEL / LIMITED',
-            price: 4200,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCVDfPZTy6TdocWAr9Po00xFEMaOeS_quxF9FdZ8_xWZN9IylywptdybpqOMHSHsOtbhGk99aI-cAG4Nc_VfE4GAiwx9pOyCNko7kA8s1pWI4KLL1XV-dfnvM1xXlNYSS2c_0Mdbl6M2NJzzx2_V5Uk2JAzm_ug2Z_chE8fvQWSrOlUXtYkcKbFRdAEt10CDY1fkpazUHZ3SXEfsBaygVFfaYrTUHHH8aS2NwSuOe9JZZoEf1werRy5SrpHdNzC2T6nws1l2zL2pUB5',
-            badge: 'Certified',
-            badgePosition: 'top-left',
-          },
-          {
-            id: '2',
-            title: 'Void Singlet',
-            category: 'JEWELRY',
-            material: '18K RECYCLED GOLD',
-            price: 1850,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuBlg98MskyP1SnA6cT341l3WzNDruqFaWLTxedkzY5fd717OVuqBrXp5vex-hqBWptanonME7rBrBLBoiEhiFxDxJzhabPufBjUhzr9xVZYoaoebJC2CD07PZu7I88TVcpine7Qe1sy0NaIpNDviEQsWAeowgGmd8iCvz1R46pSAbP87ajPf5H4vDjrA4QFxMmraUhG_TptD-VpEM2PocwgxEruuRYzzniktiL6TT5UIG_hfe3Bju08nACuqHaIsVrqkGVlWWDmpi6K',
-            badge: 'Seller: @VOIDX',
-            badgePosition: 'top-right',
-          },
-          {
-            id: '3',
-            title: 'Monolith Brief',
-            category: 'LEATHER',
-            material: 'FULL-GRAIN CALFSKIN',
-            price: 950,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCURDdKLF97JdsMN5LbkkFoScLs9Zl_0CBJYHbNYzDV2sx26j5MgCNa1n-xHLI75VUFASr7BcwIpay1FUW0weHJFKOWK8z8gFp61m0iEajsq_NN9Z4aJbSbwWZ5GvabIy9CE88HVWWd1j6A7-8ctSaDzMU_CoC_-7-z_aVhxfSbk9E4nfKoC3UsYxZAx_QbGz4M6QxhV--gHzII0XBK1lFdR0YaBgCzzOgclVH1tUUWLOZw-FqGDh-2mwZzAMW3tANrRhwJZlPSgjG9',
-            badge: null,
-            badgePosition: null,
-          },
-          {
-            id: '4',
-            title: 'Archive Ref. 9',
-            category: 'WATCHES',
-            material: 'CIRCA 1972',
-            price: 2100,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuC2Nj7UA96n8AU4TPqWWloDs8YQaYVXyJ4ix205MAEhE0u_HOoeAec1SPDNmpXU3L9Flji_Jh0WH9b0QpL-qjOYPQozgnMOE0Z8Y0MyT60oi1yfI0Izzf-Yx08BcQUF6dLZj6Tq87RrXNadXHz-Et_OEXpbjGKH103oGpzJNtRJjA2F_s6CEekyR8UzXTDGrUM4lz1d7tQJNDBJWo9bgKEAeTops53hKlVsKX9SVAeB9OwET9TBYC3_mshpixTWnD5ePX-5fTY3kAkt',
-            badge: 'Archive',
-            badgePosition: 'bottom-left',
-          },
-          {
-            id: '5',
-            title: 'Obsidian Case',
-            category: 'WATCHES',
-            material: 'MATTE CARBON',
-            price: 1250,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCVDfPZTy6TdocWAr9Po00xFEMaOeS_quxF9FdZ8_xWZN9IylywptdybpqOMHSHsOtbhGk99aI-cAG4Nc_VfE4GAiwx9pOyCNko7kA8s1pWI4KLL1XV-dfnvM1xXlNYSS2c_0Mdbl6M2NJzzx2_V5Uk2JAzm_ug2Z_chE8fvQWSrOlUXtYkcKbFRdAEt10CDY1fkpazUHZ3SXEfsBaygVFfaYrTUHHH8aS2NwSuOe9JZZoEf1werRy5SrpHdNzC2T6nws1l2zL2pUB5',
-            badge: null,
-            badgePosition: null,
-          },
-          {
-            id: '6',
-            title: 'Aurum Band',
-            category: 'JEWELRY',
-            material: 'POLISHED BRASS',
-            price: 600,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuBlg98MskyP1SnA6cT341l3WzNDruqFaWLTxedkzY5fd717OVuqBrXp5vex-hqBWptanonME7rBrBLBoiEhiFxDxJzhabPufBjUhzr9xVZYoaoebJC2CD07PZu7I88TVcpine7Qe1sy0NaIpNDviEQsWAeowgGmd8iCvz1R46pSAbP87ajPf5H4vDjrA4QFxMmraUhG_TptD-VpEM2PocwgxEruuRYzzniktiL6TT5UIG_hfe3Bju08nACuqHaIsVrqkGVlWWDmpi6K',
-            badge: null,
-            badgePosition: null,
-          },
-          {
-            id: '7',
-            title: 'Tessera Satchel',
-            category: 'LEATHER',
-            material: 'GRAINED LEATHER',
-            price: 880,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCURDdKLF97JdsMN5LbkkFoScLs9Zl_0CBJYHbNYzDV2sx26j5MgCNa1n-xHLI75VUFASr7BcwIpay1FUW0weHJFKOWK8z8gFp61m0iEajsq_NN9Z4aJbSbwWZ5GvabIy9CE88HVWWd1j6A7-8ctSaDzMU_CoC_-7-z_aVhxfSbk9E4nfKoC3UsYxZAx_QbGz4M6QxhV--gHzII0XBK1lFdR0YaBgCzzOgclVH1tUUWLOZw-FqGDh-2mwZzAMW3tANrRhwJZlPSgjG9',
-            badge: null,
-            badgePosition: null,
-          },
-          {
-            id: '8',
-            title: 'Nova Chronograph',
-            category: 'WATCHES',
-            material: 'TITANIUM / AUTOMATIC',
-            price: 3800,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCVDfPZTy6TdocWAr9Po00xFEMaOeS_quxF9FdZ8_xWZN9IylywptdybpqOMHSHsOtbhGk99aI-cAG4Nc_VfE4GAiwx9pOyCNko7kA8s1pWI4KLL1XV-dfnvM1xXlNYSS2c_0Mdbl6M2NJzzx2_V5Uk2JAzm_ug2Z_chE8fvQWSrOlUXtYkcKbFRdAEt10CDY1fkpazUHZ3SXEfsBaygVFfaYrTUHHH8aS2NwSuOe9JZZoEf1werRy5SrpHdNzC2T6nws1l2zL2pUB5',
-            badge: 'Limited Edition',
-            badgePosition: 'top-left',
-          },
-          {
-            id: '9',
-            title: 'Eclipse Ring',
-            category: 'JEWELRY',
-            material: 'PLATINUM / DIAMOND',
-            price: 12500,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuBlg98MskyP1SnA6cT341l3WzNDruqFaWLTxedkzY5fd717OVuqBrXp5vex-hqBWptanonME7rBrBLBoiEhiFxDxJzhabPufBjUhzr9xVZYoaoebJC2CD07PZu7I88TVcpine7Qe1sy0NaIpNDviEQsWAeowgGmd8iCvz1R46pSAbP87ajPf5H4vDjrA4QFxMmraUhG_TptD-VpEM2PocwgxEruuRYzzniktiL6TT5UIG_hfe3Bju08nACuqHaIsVrqkGVlWWDmpi6K',
-            badge: 'Museum Quality',
-            badgePosition: 'top-right',
-          },
-          {
-            id: '10',
-            title: 'Heritage Wallet',
-            category: 'LEATHER',
-            material: 'VINTAGE HORSEHIDE',
-            price: 450,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCURDdKLF97JdsMN5LbkkFoScLs9Zl_0CBJYHbNYzDV2sx26j5MgCNa1n-xHLI75VUFASr7BcwIpay1FUW0weHJFKOWK8z8gFp61m0iEajsq_NN9Z4aJbSbwWZ5GvabIy9CE88HVWWd1j6A7-8ctSaDzMU_CoC_-7-z_aVhxfSbk9E4nfKoC3UsYxZAx_QbGz4M6QxhV--gHzII0XBK1lFdR0YaBgCzzOgclVH1tUUWLOZw-FqGDh-2mwZzAMW3tANrRhwJZlPSgjG9',
-            badge: null,
-            badgePosition: null,
-          },
-          {
-            id: '11',
-            title: 'Quantum Diver',
-            category: 'WATCHES',
-            material: 'CERAMIC / 300M',
-            price: 5200,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCVDfPZTy6TdocWAr9Po00xFEMaOeS_quxF9FdZ8_xWZN9IylywptdybpqOMHSHsOtbhGk99aI-cAG4Nc_VfE4GAiwx9pOyCNko7kA8s1pWI4KLL1XV-dfnvM1xXlNYSS2c_0Mdbl6M2NJzzx2_V5Uk2JAzm_ug2Z_chE8fvQWSrOlUXtYkcKbFRdAEt10CDY1fkpazUHZ3SXEfsBaygVFfaYrTUHHH8aS2NwSuOe9JZZoEf1werRy5SrpHdNzC2T6nws1l2zL2pUB5',
-            badge: 'Professional',
-            badgePosition: 'bottom-left',
-          },
-          {
-            id: '12',
-            title: 'Celestial Necklace',
-            category: 'JEWELRY',
-            material: 'WHITE GOLD / SAPPHIRE',
-            price: 8900,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuBlg98MskyP1SnA6cT341l3WzNDruqFaWLTxedkzY5fd717OVuqBrXp5vex-hqBWptanonME7rBrBLBoiEhiFxDxJzhabPufBjUhzr9xVZYoaoebJC2CD07PZu7I88TVcpine7Qe1sy0NaIpNDviEQsWAeowgGmd8iCvz1R46pSAbP87ajPf5H4vDjrA4QFxMmraUhG_TptD-VpEM2PocwgxEruuRYzzniktiL6TT5UIG_hfe3Bju08nACuqHaIsVrqkGVlWWDmpi6K',
-            badge: 'One of a Kind',
-            badgePosition: 'top-left',
-          },
-          {
-            id: '13',
-            title: 'Executive Portfolio',
-            category: 'LEATHER',
-            material: 'CROCODILE SKIN',
-            price: 3200,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCURDdKLF97JdsMN5LbkkFoScLs9Zl_0CBJYHbNYzDV2sx26j5MgCNa1n-xHLI75VUFASr7BcwIpay1FUW0weHJFKOWK8z8gFp61m0iEajsq_NN9Z4aJbSbwWZ5GvabIy9CE88HVWWd1j6A7-8ctSaDzMU_CoC_-7-z_aVhxfSbk9E4nfKoC3UsYxZAx_QbGz4M6QxhV--gHzII0XBK1lFdR0YaBgCzzOgclVH1tUUWLOZw-FqGDh-2mwZzAMW3tANrRhwJZlPSgjG9',
-            badge: 'Exotic',
-            badgePosition: 'top-right',
-          },
-          {
-            id: '14',
-            title: 'Heritage Pilot',
-            category: 'WATCHES',
-            material: 'ROSE GOLD / VINTAGE',
-            price: 6750,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCVDfPZTy6TdocWAr9Po00xFEMaOeS_quxF9FdZ8_xWZN9IylywptdybpqOMHSHsOtbhGk99aI-cAG4Nc_VfE4GAiwx9pOyCNko7kA8s1pWI4KLL1XV-dfnvM1xXlNYSS2c_0Mdbl6M2NJzzx2_V5Uk2JAzm_ug2Z_chE8fvQWSrOlUXtYkcKbFRdAEt10CDY1fkpazUHZ3SXEfsBaygVFfaYrTUHHH8aS2NwSuOe9JZZoEf1werRy5SrpHdNzC2T6nws1l2zL2pUB5',
-            badge: 'Vintage',
-            badgePosition: 'bottom-left',
-          },
-          {
-            id: '15',
-            title: 'Diamond Studs',
-            category: 'JEWELRY',
-            material: 'PLATINUM / 2CT TOTAL',
-            price: 15800,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuBlg98MskyP1SnA6cT341l3WzNDruqFaWLTxedkzY5fd717OVuqBrXp5vex-hqBWptanonME7rBrBLBoiEhiFxDxJzhabPufBjUhzr9xVZYoaoebJC2CD07PZu7I88TVcpine7Qe1sy0NaIpNDviEQsWAeowgGmd8iCvz1R46pSAbP87ajPf5H4vDjrA4QFxMmraUhG_TptD-VpEM2PocwgxEruuRYzzniktiL6TT5UIG_hfe3Bju08nACuqHaIsVrqkGVlWWDmpi6K',
-            badge: 'Investment Grade',
-            badgePosition: 'top-left',
-          },
-          {
-            id: '16',
-            title: 'Travel Organizer',
-            category: 'LEATHER',
-            material: 'VEGETABLE TANNED',
-            price: 720,
-            image:
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuCURDdKLF97JdsMN5LbkkFoScLs9Zl_0CBJYHbNYzDV2sx26j5MgCNa1n-xHLI75VUFASr7BcwIpay1FUW0weHJFKOWK8z8gFp61m0iEajsq_NN9Z4aJbSbwWZ5GvabIy9CE88HVWWd1j6A7-8ctSaDzMU_CoC_-7-z_aVhxfSbk9E4nfKoC3UsYxZAx_QbGz4M6QxhV--gHzII0XBK1lFdR0YaBgCzzOgclVH1tUUWLOZw-FqGDh-2mwZzAMW3tANrRhwJZlPSgjG9',
-            badge: null,
-            badgePosition: null,
-          },
-        ])
-      }, 500)
-    })
+  async getListings(): Promise<ListingPreview[]> {
+    const data = await requestJson<ListingPreviewApiResponse[]>(`${API_BASE_URL}?skip=0&limit=100`)
+
+    return data.map((item) => ({
+      id: item.id,
+      title: item.title,
+      category: getName(item.category),
+      material: getName(item.material),
+      price: Number(item.price),
+      image: normalizeAssetUrl(typeof item.image === 'string' ? item.image : ''),
+      badge: item.badge,
+      badgePosition: item.badgePosition,
+    }))
   },
 
-  getListingById: async (id: string): Promise<Listing> => {
-    // Simulate a network delay
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          id,
-          category: 'ANTIQUES & COLLECTIBLES',
-          title: 'Remington Standard Vintage Typewriter',
-          price: 85,
-          condition: 'Excellent Condition',
-          description: 'A beautifully preserved Remington Standard from the 1930s. All keys are functional, and the carriage moves smoothly. It features original glass keys and has been recently oiled. Perfect for collectors or writers looking for an authentic analog experience.',
-          location: 'Portland, OR (Local Meetup Only)',
-          listedDate: '2 days ago',
-          images: [
-            'http://localhost:7001/images/main.png',
-            'http://localhost:7001/images/thumb1.png',
-            'http://localhost:7001/images/thumb2.png',
-            'http://localhost:7001/images/thumb3.png',
-            'http://localhost:7001/images/thumb1.png',
-            'http://localhost:7001/images/thumb2.png'
-          ],
-          seller: {
-            name: 'Eleanor Vance',
-            avatar: 'http://localhost:7001/images/avatar.png',
-            rating: 4.9,
-            reviewsCount: 128
-          }
-        })
-      }, 500)
-    })
+  async getListingById(id: string): Promise<Listing> {
+    const data = await requestJson<ListingApiResponse>(`${API_BASE_URL}/${id}`)
+    return normalizeListing(data)
+  },
+
+  async getCategories(): Promise<TaxonomyOption[]> {
+    return requestJson<TaxonomyOption[]>(`${API_BASE_URL}/categories`)
+  },
+
+  async getMaterials(): Promise<TaxonomyOption[]> {
+    return requestJson<TaxonomyOption[]>(`${API_BASE_URL}/materials`)
+  },
+
+  async createListing(input: ListingMutationInput): Promise<Listing> {
+    const data = await fetchMutation<ListingApiResponse>(`${API_BASE_URL}/`, 'POST', buildListingFormData(input))
+    return normalizeListing(data)
+  },
+
+  async updateListing(id: string, input: ListingMutationInput): Promise<Listing> {
+    const data = await fetchMutation<ListingApiResponse>(`${API_BASE_URL}/${id}`, 'PUT', buildListingFormData(input))
+    return normalizeListing(data)
+  },
+
+  async getMyListings(): Promise<(Listing & { status: 'available' | 'sold' })[]> {
+    const data = await requestJson<ListingApiResponse[]>(`${API_BASE_URL}/me?skip=0&limit=100`)
+    return data.map((item) => ({
+      ...normalizeListing(item),
+      status: item.deleted_at ? 'sold' : 'available',
+    }))
+  },
+
+  async deleteListing(id: string): Promise<Listing> {
+    const data = await fetchMutation<ListingApiResponse>(`${API_BASE_URL}/${id}`, 'DELETE')
+    return normalizeListing(data)
   },
 }

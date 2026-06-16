@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/downstream"
@@ -28,15 +29,24 @@ func main() {
 	}
 
 	httpClient := &http.Client{Timeout: cfg.HTTPClientTimeout}
-	oidcClient := oidcclient.New(
+	oidcClient, err := oidcclient.New(
 		cfg.OIDCIssuerURL,
 		cfg.OIDCClientID,
 		cfg.OIDCClientSecret,
 		cfg.OIDCRedirectURL,
 		cfg.OIDCPostLogoutRedirectURL,
 		cfg.OIDCScope,
+		cfg.OIDCTokenAuthMethod,
+		cfg.OIDCPrivateKey,
+		cfg.OIDCPrivateKeyID,
+		cfg.OIDCStateSigningSecret,
+		cfg.SessionCookieSecure,
 		httpClient,
 	)
+	if err != nil {
+		logger.Error("failed to initialize oidc client", "error", err)
+		os.Exit(1)
+	}
 
 	redisClient := redis.NewClient(&redis.Options{
 		Addr:     cfg.RedisAddr,
@@ -60,12 +70,14 @@ func main() {
 	)
 
 	profileClient := profile.NewHTTPClient(cfg.ProfileServiceBaseURL, cfg.ProfileServiceAudience, tokenProvider, httpClient)
+	listingClient := listing.NewHTTPClient(cfg.ListingServiceBaseURL, "listing-service", tokenProvider, httpClient)
 
 	router := httpserver.NewRouter(httpserver.Dependencies{
 		Config:         cfg,
 		Logger:         logger,
 		SessionManager: sessionManager,
 		ProfileClient:  profileClient,
+		ListingClient:  listingClient,
 		OIDCClient:     oidcClient,
 	})
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Moon, Sun } from 'lucide-vue-next'
-import { RouterLink, useRouter } from 'vue-router'
+import { Moon, Sun, Plus } from 'lucide-vue-next'
+import { RouterLink } from 'vue-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,10 +10,13 @@ import { useTheme } from '@/composables/useTheme'
 
 const auth = useAuth()
 const theme = useTheme()
-const router = useRouter()
 const isDarkTheme = computed(() => theme.isDark.value)
 const isProfileMenuOpen = ref(false)
 const profileMenuRoot = ref<HTMLElement | null>(null)
+
+function navigateTo(path: string) {
+  window.location.assign(path)
+}
 
 onMounted(() => {
   void auth.initialize()
@@ -32,7 +35,7 @@ const authButtonText = computed(() => {
 })
 
 const profileEmail = computed(() => {
-  const maybeEmail = auth.state.user?.profile.email
+  const maybeEmail = auth.state.user?.email
   return typeof maybeEmail === 'string' && maybeEmail.length > 0 ? maybeEmail : ''
 })
 
@@ -55,7 +58,24 @@ function handleOutsideProfileMenuClick(event: MouseEvent) {
 
 async function goToAccount() {
   isProfileMenuOpen.value = false
-  await router.push('/account')
+  navigateTo('/account')
+}
+
+async function goToAddProduct() {
+  isProfileMenuOpen.value = false
+  if (!auth.isConfigured || auth.state.isLoading) return
+
+  if (auth.state.isAuthenticated) {
+    navigateTo('/listings/add')
+    return
+  }
+
+  await auth.login()
+}
+
+async function goToMyListings() {
+  isProfileMenuOpen.value = false
+  navigateTo('/listings/my-listings')
 }
 
 async function onLogoutClick() {
@@ -86,6 +106,16 @@ function toggleThemeMode() {
           class="h-10 bg-background text-sm"
         />
       </div>
+
+      <Button
+        variant="secondary"
+        class="h-10 gap-2 bg-card text-card-foreground inline-flex"
+        @click="goToAddProduct"
+        aria-label="Create a listing"
+      >
+        <Plus class="size-4" />
+        <span>Create</span>
+      </Button>
 
       <Button
         variant="outline"
@@ -119,13 +149,27 @@ function toggleThemeMode() {
         >
           <p class="text-sm font-medium text-foreground">{{ auth.displayName }}</p>
           <p v-if="profileEmail" class="mt-1 truncate text-xs text-muted-foreground">{{ profileEmail }}</p>
-          <div class="mt-3 flex items-center justify-between gap-2">
-            <Button size="sm" class="flex-1" @click="goToAccount">Account</Button>
-            <Button size="sm" variant="outline" @click="onLogoutClick">Logout</Button>
+          <div class="mt-3 space-y-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              class="w-full justify-start rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-accent/10"
+              @click="goToMyListings"
+            >
+              My Listings
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              class="w-full justify-start rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-accent/10"
+              @click="goToAccount"
+            >
+              Account
+            </Button>
+            <Button size="sm" variant="outline" class="w-full" @click="onLogoutClick">Logout</Button>
           </div>
         </div>
       </div>
     </div>
   </header>
 </template>
-

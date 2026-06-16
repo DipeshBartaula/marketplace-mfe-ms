@@ -41,6 +41,14 @@ function registerApps() {
       activeRule: '/listings',
       props: {
         basePath: '/listings',
+        getAuthSnapshot,
+        login: () => shellAuth.login(),
+        subscribeToAuthChanges: (listener: () => void) => {
+          authListeners.add(listener)
+          return () => {
+            authListeners.delete(listener)
+          }
+        },
       },
     },
     {

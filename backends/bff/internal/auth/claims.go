@@ -10,6 +10,7 @@ type Claims struct {
 	Subject      string
 	Scope        string
 	Email        string
+	DisplayName  string
 	RawToken     string
 	AccessToken  string
 	RefreshToken string

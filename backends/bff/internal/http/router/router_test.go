@@ -57,22 +57,32 @@ func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
 		OIDCIssuerURL:             oidcServerURL,
 		OIDCClientID:              "client",
 		OIDCClientSecret:          "secret",
+		OIDCTokenAuthMethod:       "client_secret_post",
 		OIDCRedirectURL:           "http://localhost:8080/auth/callback",
 		OIDCPostLogoutRedirectURL: "http://localhost:7000/",
 		OIDCScope:                 "openid profile email",
+		OIDCStateSigningSecret:    "oidc-state-secret",
 	}
 
 	store := session.NewMemoryStore()
 	sessionManager := session.NewManager(store, cfg.SessionIdleTTL, cfg.SessionAbsoluteTTL)
-	oidc := oidcclient.New(
+	oidc, err := oidcclient.New(
 		cfg.OIDCIssuerURL,
 		cfg.OIDCClientID,
 		cfg.OIDCClientSecret,
 		cfg.OIDCRedirectURL,
 		cfg.OIDCPostLogoutRedirectURL,
 		cfg.OIDCScope,
+		cfg.OIDCTokenAuthMethod,
+		cfg.OIDCPrivateKey,
+		cfg.OIDCPrivateKeyID,
+		cfg.OIDCStateSigningSecret,
+		cfg.SessionCookieSecure,
 		http.DefaultClient,
 	)
+	if err != nil {
+		panic(err)
+	}
 
 	return Dependencies{
 		Config:         cfg,
@@ -153,6 +163,9 @@ func TestAuthCallbackSetsCookiesAndRedirects(t *testing.T) {
 	}
 
 	callbackReq := httptest.NewRequest(http.MethodGet, "/auth/callback?code=test-code&state="+url.QueryEscape(state), nil)
+	for _, cookie := range loginRec.Result().Cookies() {
+		callbackReq.AddCookie(cookie)
+	}
 	callbackRec := httptest.NewRecorder()
 	router.ServeHTTP(callbackRec, callbackReq)
 
@@ -171,6 +184,118 @@ func TestAuthCallbackSetsCookiesAndRedirects(t *testing.T) {
 	}
 	if !containsCookie(cookies, "csrf=") {
 		t.Fatalf("missing csrf cookie: %v", cookies)
+	}
+}
+
+func TestAuthCallbackStoresUserInfoClaims(t *testing.T) {
+	oidcServer := newFakeOIDCServerWithUserInfo(t, true, false)
+	defer oidcServer.Close()
+
+	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{ID: "user-123"}}
+	deps := baseDeps(fakeClient, oidcServer.URL)
+	router := NewRouter(deps)
+
+	loginReq := httptest.NewRequest(http.MethodGet, "/auth/login?returnTo=/account", nil)
+	loginRec := httptest.NewRecorder()
+	router.ServeHTTP(loginRec, loginReq)
+	location := loginRec.Header().Get("Location")
+	u, err := url.Parse(location)
+	if err != nil {
+		t.Fatalf("parse location: %v", err)
+	}
+	state := u.Query().Get("state")
+	if state == "" {
+		t.Fatal("expected state")
+	}
+
+	callbackReq := httptest.NewRequest(http.MethodGet, "/auth/callback?code=test-code&state="+url.QueryEscape(state), nil)
+	for _, cookie := range loginRec.Result().Cookies() {
+		callbackReq.AddCookie(cookie)
+	}
+	callbackRec := httptest.NewRecorder()
+	router.ServeHTTP(callbackRec, callbackReq)
+	if callbackRec.Code != http.StatusFound {
+		t.Fatalf("expected callback 302, got %d", callbackRec.Code)
+	}
+
+	sid := readCookieValue(callbackRec.Result().Cookies(), "__Host-sid")
+	if sid == "" {
+		t.Fatal("expected session cookie")
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sid})
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["email"] != "userinfo@example.com" {
+		t.Fatalf("expected userinfo email, got %v", resp["email"])
+	}
+	if resp["displayName"] != "User Info Name" {
+		t.Fatalf("expected userinfo displayName, got %v", resp["displayName"])
+	}
+}
+
+func TestAuthCallbackFallsBackWhenUserInfoFails(t *testing.T) {
+	oidcServer := newFakeOIDCServerWithUserInfo(t, false, true)
+	defer oidcServer.Close()
+
+	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{ID: "user-123"}}
+	deps := baseDeps(fakeClient, oidcServer.URL)
+	router := NewRouter(deps)
+
+	loginReq := httptest.NewRequest(http.MethodGet, "/auth/login?returnTo=/account", nil)
+	loginRec := httptest.NewRecorder()
+	router.ServeHTTP(loginRec, loginReq)
+	location := loginRec.Header().Get("Location")
+	u, err := url.Parse(location)
+	if err != nil {
+		t.Fatalf("parse location: %v", err)
+	}
+	state := u.Query().Get("state")
+	if state == "" {
+		t.Fatal("expected state")
+	}
+
+	callbackReq := httptest.NewRequest(http.MethodGet, "/auth/callback?code=test-code&state="+url.QueryEscape(state), nil)
+	for _, cookie := range loginRec.Result().Cookies() {
+		callbackReq.AddCookie(cookie)
+	}
+	callbackRec := httptest.NewRecorder()
+	router.ServeHTTP(callbackRec, callbackReq)
+	if callbackRec.Code != http.StatusFound {
+		t.Fatalf("expected callback 302, got %d", callbackRec.Code)
+	}
+
+	sid := readCookieValue(callbackRec.Result().Cookies(), "__Host-sid")
+	if sid == "" {
+		t.Fatal("expected session cookie")
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/me", nil)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sid})
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["email"] != "idtoken@example.com" {
+		t.Fatalf("expected id_token fallback email, got %v", resp["email"])
+	}
+	if resp["displayName"] != "Id Token Name" {
+		t.Fatalf("expected id_token fallback displayName, got %v", resp["displayName"])
 	}
 }
 
@@ -333,7 +458,7 @@ func TestProfileClientErrorIsMappedToJSONError(t *testing.T) {
 
 func createTestSession(t *testing.T, manager *session.Manager) session.Record {
 	t.Helper()
-	record, err := manager.Create(context.Background(), "user-123", "user@example.com", "openid profile", "access-token", "refresh-token", "id-token")
+	record, err := manager.Create(context.Background(), "user-123", "user@example.com", "Sahaj", "openid profile", "access-token", "refresh-token", "id-token")
 	if err != nil {
 		t.Fatalf("create test session: %v", err)
 	}
@@ -347,6 +472,15 @@ func containsCookie(cookies []string, needle string) bool {
 		}
 	}
 	return false
+}
+
+func readCookieValue(cookies []*http.Cookie, name string) string {
+	for _, cookie := range cookies {
+		if cookie.Name == name {
+			return cookie.Value
+		}
+	}
+	return ""
 }
 
 func newFakeOIDCServer(t *testing.T) *httptest.Server {
@@ -384,6 +518,64 @@ func newFakeOIDCServer(t *testing.T) *httptest.Server {
 				"token_type":    "Bearer",
 				"expires_in":    3600,
 				"scope":         "openid profile email",
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+}
+
+func newFakeOIDCServerWithUserInfo(t *testing.T, userInfoSuccess bool, includeIDTokenProfile bool) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/oauth/v2/token":
+			if err := r.ParseForm(); err != nil {
+				t.Fatalf("parse form: %v", err)
+			}
+			grantType := r.Form.Get("grant_type")
+			if grantType != "authorization_code" && grantType != "urn:ietf:params:oauth:grant-type:token-exchange" {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": "unsupported_grant_type"})
+				return
+			}
+			idTokenClaims := map[string]any{
+				"sub":   "user-123",
+				"scope": "openid profile email",
+			}
+			if includeIDTokenProfile {
+				idTokenClaims["email"] = "idtoken@example.com"
+				idTokenClaims["name"] = "Id Token Name"
+			}
+			idToken := makeTestJWT(t, idTokenClaims)
+			accessToken := "access-token"
+			if grantType == "urn:ietf:params:oauth:grant-type:token-exchange" {
+				accessToken = "service-access-token"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token":  accessToken,
+				"refresh_token": "refresh-token",
+				"id_token":      idToken,
+				"token_type":    "Bearer",
+				"expires_in":    3600,
+				"scope":         "openid profile email",
+			})
+		case "/oidc/v1/userinfo":
+			if got := r.Header.Get("Authorization"); got != "Bearer access-token" {
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "unauthorized", "message": "missing bearer"})
+				return
+			}
+			if !userInfoSuccess {
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "boom", "message": "userinfo failed"})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sub":                "user-123",
+				"email":              "userinfo@example.com",
+				"name":               "User Info Name",
+				"preferred_username": "userinfo.username",
 			})
 		default:
 			w.WriteHeader(http.StatusNotFound)
