@@ -102,6 +102,7 @@ const normalizeListing = (item: ListingApiResponse): Listing => ({
   listedDate: item.listedDate,
   images: getImageUrls(item),
   seller: normalizeSeller(item.seller),
+  sellerId: typeof item.seller === 'string' ? item.seller : ((item.seller as any)?.id || ''),
 })
 
 const extractErrorMessage = async (response: Response): Promise<string> => {

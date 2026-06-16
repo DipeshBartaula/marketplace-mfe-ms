@@ -78,24 +78,11 @@ func (d *Database) Close() error {
 
 func (d *Database) InitSchema() error {
 	schemaQueries := []string{
-		`CREATE TABLE IF NOT EXISTS users (
-			id TEXT PRIMARY KEY,
-			username TEXT UNIQUE
-		);`,
-		`CREATE TABLE IF NOT EXISTS listings (
-			id TEXT PRIMARY KEY,
-			title TEXT,
-			seller_id TEXT,
-			FOREIGN KEY(seller_id) REFERENCES users(id) ON DELETE CASCADE
-		);`,
 		`CREATE TABLE IF NOT EXISTS conversations (
 			id TEXT PRIMARY KEY,
 			listing_id TEXT,
 			buyer_id TEXT,
 			seller_id TEXT,
-			FOREIGN KEY(listing_id) REFERENCES listings(id) ON DELETE CASCADE,
-			FOREIGN KEY(buyer_id) REFERENCES users(id) ON DELETE CASCADE,
-			FOREIGN KEY(seller_id) REFERENCES users(id) ON DELETE CASCADE,
 			UNIQUE(listing_id, buyer_id)
 		);`,
 		`CREATE TABLE IF NOT EXISTS messages (
@@ -104,8 +91,7 @@ func (d *Database) InitSchema() error {
 			sender_id TEXT,
 			message_text TEXT,
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-			FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
-			FOREIGN KEY(sender_id) REFERENCES users(id) ON DELETE CASCADE
+			FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
 		);`,
 	}
 
@@ -120,57 +106,8 @@ func (d *Database) InitSchema() error {
 }
 
 func (d *Database) SeedMockData() error {
-	mockUsers := []User{
-		{ID: "user-buyer-1", Username: "john_buyer"},
-		{ID: "user-buyer-2", Username: "alice_buyer"},
-		{ID: "user-seller-1", Username: "bob_seller"},
-	}
-
-	tx, err := d.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	for _, u := range mockUsers {
-		_, err := tx.Exec(`
-			INSERT OR IGNORE INTO users (id, username)
-			VALUES (?, ?)`, u.ID, u.Username)
-		if err != nil {
-			return fmt.Errorf("failed to seed user %s: %w", u.Username, err)
-		}
-	}
-
-	mockListings := []Listing{
-		{ID: "listing-bike-123", Title: "Vintage Retro Bicycle", SellerID: "user-seller-1"},
-		{ID: "listing-mac-456", Title: "MacBook Pro M1 2021", SellerID: "user-seller-1"},
-	}
-
-	for _, l := range mockListings {
-		_, err := tx.Exec(`
-			INSERT OR IGNORE INTO listings (id, title, seller_id)
-			VALUES (?, ?, ?)`, l.ID, l.Title, l.SellerID)
-		if err != nil {
-			return fmt.Errorf("failed to seed listing %s: %w", l.Title, err)
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit mock seed transaction: %w", err)
-	}
-
-	d.logger.Info("database mock data seeded successfully")
+	d.logger.Info("database mock data seeding skipped for decoupled db")
 	return nil
-}
-
-func (d *Database) GetListing(ctx context.Context, id string) (Listing, error) {
-	var l Listing
-	query := `SELECT id, title, seller_id FROM listings WHERE id = ?`
-	err := d.db.QueryRowContext(ctx, query, id).Scan(&l.ID, &l.Title, &l.SellerID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Listing{}, fmt.Errorf("listing not found: %s", id)
-	}
-	return l, err
 }
 
 func (d *Database) GetConversation(ctx context.Context, id string) (Conversation, error) {
@@ -203,6 +140,8 @@ func (d *Database) CreateOrGetConversation(ctx context.Context, listingID, buyer
 	
 	return c, nil
 }
+
+
 
 func (d *Database) GetUserConversations(ctx context.Context, userID string) ([]Conversation, error) {
 	query := `

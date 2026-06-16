@@ -10,6 +10,9 @@ const isChatOpen = ref(false)
 const messagesContainer = ref<HTMLElement | null>(null)
 let microApp: any = null
 
+let initialChatListingId = ref<string | undefined>(undefined)
+let initialChatSellerId = ref<string | undefined>(undefined)
+
 function toggleChatWidget() {
   if (!auth.state.isAuthenticated) {
     if (!auth.isConfigured || auth.state.isLoading) return
@@ -21,13 +24,22 @@ function toggleChatWidget() {
 
 function closeChatWidget() {
   isChatOpen.value = false
+  initialChatListingId.value = undefined
+  initialChatSellerId.value = undefined
+  if (microApp && microApp.update) {
+    microApp.update({ initialChatListingId: undefined, initialChatSellerId: undefined })
+  }
 }
 
 watch(isChatOpen, async (isOpen) => {
-  if (isOpen && auth.state.isAuthenticated && !microApp) {
+  if (isOpen && auth.state.isAuthenticated) {
     await nextTick()
     if (messagesContainer.value) {
-      microApp = loadMessagesMicroApp(messagesContainer.value)
+      if (!microApp) {
+        microApp = loadMessagesMicroApp(messagesContainer.value, initialChatListingId.value, initialChatSellerId.value)
+      } else if (microApp.update) {
+        microApp.update({ initialChatListingId: initialChatListingId.value, initialChatSellerId: initialChatSellerId.value })
+      }
     }
   }
 })
@@ -38,7 +50,25 @@ watch(() => auth.state.isAuthenticated, (isAuthenticated) => {
   }
 })
 
+const handleOpenChat = (event: Event) => {
+  const customEvent = event as CustomEvent
+  initialChatListingId.value = customEvent.detail?.listingId
+  initialChatSellerId.value = customEvent.detail?.sellerId
+  if (!auth.state.isAuthenticated) {
+    void auth.login()
+    return
+  }
+  isChatOpen.value = true
+}
+
+import { onMounted } from 'vue'
+
+onMounted(() => {
+  window.addEventListener('open-chat', handleOpenChat)
+})
+
 onUnmounted(() => {
+  window.removeEventListener('open-chat', handleOpenChat)
   if (microApp) {
     microApp.unmount()
   }
@@ -59,11 +89,11 @@ onUnmounted(() => {
           <X class="size-4" />
         </Button>
       </header>
-      <div id="slot-chat-messages" class="h-[calc(100%-3.25rem)] bg-background">
+      <div id="slot-chat-messages" class="h-[calc(100%-3.25rem)] bg-background relative">
         <div
           ref="messagesContainer"
           id="messages-mfe-viewport"
-          class="h-full w-full"
+          class="absolute inset-0"
         />
       </div>
     </section>

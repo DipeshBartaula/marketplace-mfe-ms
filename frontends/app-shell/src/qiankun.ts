@@ -100,12 +100,14 @@ export function ensureQiankunStarted() {
 
 import { loadMicroApp } from 'qiankun'
 
-export function loadMessagesMicroApp(container: HTMLElement) {
+export function loadMessagesMicroApp(container: HTMLElement, initialChatListingId?: string, initialChatSellerId?: string) {
   return loadMicroApp({
     name: 'messages-mfe',
     entry: 'http://localhost:7005',
     container,
     props: {
+      initialChatListingId,
+      initialChatSellerId,
       getAuthSnapshot,
       login: () => shellAuth.login(),
       subscribeToAuthChanges: (listener: () => void) => {

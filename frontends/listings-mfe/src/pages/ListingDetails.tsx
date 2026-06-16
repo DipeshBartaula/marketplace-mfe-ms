@@ -158,7 +158,15 @@ export default function ListingDetails() {
             </div>
 
             <div className="space-y-4 mb-10">
-              <Button size="lg" className="w-full text-base h-12 bg-[#8C2323] hover:bg-[#701c1c] text-white border-transparent">
+              <Button 
+                size="lg" 
+                className="w-full text-base h-12 bg-[#8C2323] hover:bg-[#701c1c] text-white border-transparent"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('open-chat', { 
+                    detail: { listingId: listing.id, sellerId: listing.sellerId } 
+                  }))
+                }}
+              >
                 <MessageSquare className="w-5 h-5 mr-2" /> Message Seller
               </Button>
               <Button variant="outline" size="lg" className="w-full text-base h-12 text-primary hover:text-primary hover:bg-primary/5 border-primary/20">

@@ -9,14 +9,28 @@ type QiankunWindow = Window & {
 }
 const qiankunWindow = window as QiankunWindow
 
+// Use a simple object to hold props. Svelte 5 props are not deeply reactive by default 
+// unless we use runes. But we can trigger a re-render by replacing the whole object if we use a store,
+// OR since it's just authProps, we can expose a global setter.
+import { writable } from 'svelte/store';
+export const globalAuthProps = writable<any>({});
+
+let savedMountElement: Element | null = null;
+
 function render(props: any = {}) {
-  const container = props.container
-  const mountElement = (container?.querySelector('#app') as Element | null) ?? document.querySelector('#app')
+  if (!savedMountElement) {
+    const container = props.container
+    savedMountElement = (container?.querySelector('#app') as Element | null) ?? document.querySelector('#app')
+  }
   
+  if (!savedMountElement) return;
+
+  globalAuthProps.set(props);
+
   app = svelteMount(App, {
-    target: mountElement!,
+    target: savedMountElement,
     props: {
-      authProps: props
+      authPropsStore: globalAuthProps
     }
   })
 }
@@ -31,9 +45,16 @@ export async function mount(props: any) {
   render(props)
 }
 
+export async function update(props: any) {
+  if (app) {
+    globalAuthProps.set(props);
+  }
+}
+
 export async function unmount() {
   if (app) {
     svelteUnmount(app)
     app = null
   }
+  savedMountElement = null
 }

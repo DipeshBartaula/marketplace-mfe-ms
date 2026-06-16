@@ -93,9 +93,9 @@ function toggleThemeMode() {
     class="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
   >
     <div class="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
-      <RouterLink to="/listings" class="shrink-0 text-lg font-semibold tracking-tight text-foreground">
+      <a href="/listings" class="shrink-0 text-lg font-semibold tracking-tight text-foreground">
         2ndMarket
-      </RouterLink>
+      </a>
 
       <div class="min-w-0 flex-1">
         <label for="shell-search" class="sr-only">Search</label>

@@ -42,6 +42,7 @@ export interface Listing {
   listedDate: string
   images: string[]
   seller: Seller
+  sellerId: string
 }
 
 export interface ListingApiResponse {
