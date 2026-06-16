@@ -1,30 +1,54 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch, onUnmounted, nextTick } from 'vue'
 import { MessageCircle, X } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/composables/useAuth'
+import { loadMessagesMicroApp } from '@/qiankun'
 
 const auth = useAuth()
 const isChatOpen = ref(false)
-
-async function onAuthClick() {
-  if (!auth.isConfigured || auth.state.isLoading) return
-  await auth.login()
-}
+const messagesContainer = ref<HTMLElement | null>(null)
+let microApp: any = null
 
 function toggleChatWidget() {
+  if (!auth.state.isAuthenticated) {
+    if (!auth.isConfigured || auth.state.isLoading) return
+    void auth.login()
+    return
+  }
   isChatOpen.value = !isChatOpen.value
 }
 
 function closeChatWidget() {
   isChatOpen.value = false
 }
+
+watch(isChatOpen, async (isOpen) => {
+  if (isOpen && auth.state.isAuthenticated && !microApp) {
+    await nextTick()
+    if (messagesContainer.value) {
+      microApp = loadMessagesMicroApp(messagesContainer.value)
+    }
+  }
+})
+
+watch(() => auth.state.isAuthenticated, (isAuthenticated) => {
+  if (!isAuthenticated && isChatOpen.value) {
+    isChatOpen.value = false
+  }
+})
+
+onUnmounted(() => {
+  if (microApp) {
+    microApp.unmount()
+  }
+})
 </script>
 
 <template>
   <aside id="slot-chat-widget" aria-label="Chat widget slot">
     <section
-      v-if="isChatOpen"
+      v-show="isChatOpen"
       class="fixed bottom-24 right-4 z-50 h-[min(70vh,34rem)] w-[min(92vw,24rem)] overflow-hidden rounded-2xl border border-border bg-card shadow-2xl sm:bottom-28 sm:right-6"
     >
       <header class="flex items-center justify-between border-b border-border px-3 py-2">
@@ -37,22 +61,10 @@ function closeChatWidget() {
       </header>
       <div id="slot-chat-messages" class="h-[calc(100%-3.25rem)] bg-background">
         <div
-          v-if="auth.state.isAuthenticated"
+          ref="messagesContainer"
           id="messages-mfe-viewport"
           class="h-full w-full"
         />
-        <div v-else class="flex h-full items-center justify-center px-6 text-center">
-          <div class="space-y-3">
-            <p class="text-sm text-muted-foreground">Please login to view your chat.</p>
-            <Button
-              size="sm"
-              :disabled="!auth.isConfigured || auth.state.isLoading"
-              @click="onAuthClick"
-            >
-              Login
-            </Button>
-          </div>
-        </div>
       </div>
     </section>
 

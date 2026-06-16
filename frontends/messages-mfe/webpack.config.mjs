@@ -13,8 +13,11 @@ export default {
     path: path.resolve(__dirname, 'dist'),
     filename: 'assets/[name].[contenthash:8].js',
     chunkFilename: 'assets/[name].[contenthash:8].js',
-    publicPath: '/',
+    publicPath: 'auto',
     clean: true,
+    library: 'messages-mfe',
+    libraryTarget: 'umd',
+    chunkLoadingGlobal: `webpackJsonp_messages-mfe`,
   },
   resolve: {
     alias: {
@@ -77,6 +80,9 @@ export default {
     historyApiFallback: true,
     hot: true,
     open: false,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+    },
     static: {
       directory: path.resolve(__dirname, 'public'),
       watch: false,

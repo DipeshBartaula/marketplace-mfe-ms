@@ -204,6 +204,35 @@ func (d *Database) CreateOrGetConversation(ctx context.Context, listingID, buyer
 	return c, nil
 }
 
+func (d *Database) GetUserConversations(ctx context.Context, userID string) ([]Conversation, error) {
+	query := `
+		SELECT id, listing_id, buyer_id, seller_id 
+		FROM conversations 
+		WHERE buyer_id = ? OR seller_id = ?
+		ORDER BY id DESC
+	`
+	rows, err := d.db.QueryContext(ctx, query, userID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query user conversations: %w", err)
+	}
+	defer rows.Close()
+
+	var conversations []Conversation
+	for rows.Next() {
+		var c Conversation
+		if err := rows.Scan(&c.ID, &c.ListingID, &c.BuyerID, &c.SellerID); err != nil {
+			return nil, fmt.Errorf("failed to scan conversation row: %w", err)
+		}
+		conversations = append(conversations, c)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error reading conversation rows: %w", err)
+	}
+
+	return conversations, nil
+}
+
 func (d *Database) GetConversationMessages(ctx context.Context, conversationID string) ([]Message, error) {
 	query := `
 		SELECT id, conversation_id, sender_id, message_text, created_at

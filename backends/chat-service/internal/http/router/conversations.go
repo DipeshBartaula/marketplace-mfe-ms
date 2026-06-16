@@ -13,4 +13,5 @@ func registerConversationsRoutes(mux *http.ServeMux, deps Dependencies) {
 		deps.Logger,
 	)
 	mux.HandleFunc("POST /api/conversations", c.CreateOrGet)
+	mux.HandleFunc("GET /api/conversations", c.GetUserConversations)
 }

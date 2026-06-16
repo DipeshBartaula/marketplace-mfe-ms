@@ -64,3 +64,26 @@ func (h *ConversationsHandler) CreateOrGet(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(conversation)
 }
+
+func (h *ConversationsHandler) GetUserConversations(w http.ResponseWriter, r *http.Request) {
+	userID, err := h.verifier.Authenticate(r)
+	if err != nil {
+		h.logger.Warn("authentication failed", "error", err)
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	conversations, err := h.database.GetUserConversations(r.Context(), userID)
+	if err != nil {
+		h.logger.Error("failed to get user conversations", "error", err)
+		http.Error(w, "database retrieval error", http.StatusInternalServerError)
+		return
+	}
+
+	if conversations == nil {
+		conversations = []db.Conversation{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(conversations)
+}

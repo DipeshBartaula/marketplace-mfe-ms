@@ -19,6 +19,7 @@ function getAuthSnapshot() {
     isLoading: shellAuth.state.isLoading,
     displayName: shellAuth.displayName.value,
     email: shellAuth.email.value,
+    userId: shellAuth.state.user?.userId,
   }
 }
 
@@ -95,4 +96,24 @@ export function ensureQiankunStarted() {
     })
     qiankunStarted = true
   }
+}
+
+import { loadMicroApp } from 'qiankun'
+
+export function loadMessagesMicroApp(container: HTMLElement) {
+  return loadMicroApp({
+    name: 'messages-mfe',
+    entry: 'http://localhost:7005',
+    container,
+    props: {
+      getAuthSnapshot,
+      login: () => shellAuth.login(),
+      subscribeToAuthChanges: (listener: () => void) => {
+        authListeners.add(listener)
+        return () => {
+          authListeners.delete(listener)
+        }
+      },
+    },
+  })
 }
