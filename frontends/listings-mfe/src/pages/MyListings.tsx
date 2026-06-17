@@ -77,27 +77,24 @@ export default function MyListings({
     navigate(`/edit/${id}`);
   }
 
-async function handleDelete(e: React.MouseEvent, id: string) {
-  e.stopPropagation();
-  setDeletingId(id);
+  async function handleDelete(e: React.MouseEvent, id: string) {
+    e.stopPropagation();
+    setDeletingId(id);
 
-  try {
-    await listingService.deleteListing(id);
+    try {
+      await listingService.deleteListing(id);
 
-    setListings((prev) =>
-      prev.map((l) =>
-        l.id === id ? { ...l, status: "sold" } : l
-      )
-    );
-  } catch (err) {
-    setError(
-      err instanceof Error ? err.message : "Failed to update listing."
-    );
-  } finally {
-    setDeletingId(null);
+      setListings((prev) =>
+        prev.map((l) => (l.id === id ? { ...l, status: "sold" } : l)),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update listing.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
   }
-}
-
 
   const pageCount = Math.max(1, Math.ceil(listings.length / PAGE_SIZE));
 
@@ -219,10 +216,17 @@ async function handleDelete(e: React.MouseEvent, id: string) {
                       variant="secondary"
                       size="sm"
                       className="w-full justify-center"
-                      onClick={(e) => handleEdit(e, listing.id)}
+                      disabled={listing.status === "sold"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (listing.status !== "sold")
+                          handleEdit(e, listing.id);
+                      }}
                     >
-                      <Edit3 className="mr-2" /> Edit
+                      <Edit3 className="mr-2" />
+                      Edit
                     </Button>
+
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button
