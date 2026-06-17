@@ -35,7 +35,7 @@ services:
       - "8000:8000"
     volumes:
       - ./listing-service/uploads:/app/uploads
-      - ./listing-service/listings.db:/app/listings.db
+      - ./listing-service/data:/app/data
     restart: unless-stopped
 
   bff:
@@ -54,6 +54,16 @@ services:
       REDIS_ADDR: redis:6379
     ports:
       - "8080:8080"
+    restart: unless-stopped
+
+  chat-service:
+    build:
+      context: ./chat-service
+      dockerfile: Dockerfile
+    env_file:
+      - ./chat-service/.env
+    ports:
+      - "8082:8082"
     restart: unless-stopped
 
 volumes:

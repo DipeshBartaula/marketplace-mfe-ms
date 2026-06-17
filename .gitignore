@@ -19,3 +19,9 @@
 go.work
 go.work.sum
 **/.idea
+
+# SQLite database files
+**/*.db
+**/*.db-journal
+**/*.db-shm
+**/*.db-wal

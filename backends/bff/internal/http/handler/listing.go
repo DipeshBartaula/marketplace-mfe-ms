@@ -26,19 +26,24 @@ type ListingPreviewDTO struct {
 }
 
 type ListingDTO struct {
-	ID          string   `json:"id"`
-	Category    string   `json:"category"`
-	Material    string   `json:"material"`
-	Title       string   `json:"title"`
-	Price       float64  `json:"price"`
-	Condition   string   `json:"condition"`
-	Description string   `json:"description,omitempty"`
-	Location    string   `json:"location"`
-	ListedDate  string   `json:"listedDate"`
-	Images      []string `json:"images"`
-	Seller      string   `json:"seller"`
-	UpdatedAt   *string  `json:"updated_at,omitempty"`
-	DeletedAt   *string  `json:"deleted_at,omitempty"`
+	ID            string   `json:"id"`
+	CategoryID    int      `json:"categoryId"`
+	Category      string   `json:"category"`
+	MaterialID    int      `json:"materialId"`
+	Material      string   `json:"material"`
+	Title         string   `json:"title"`
+	Price         float64  `json:"price"`
+	Condition     string   `json:"condition"`
+	Description   string   `json:"description,omitempty"`
+	Location      string   `json:"location"`
+	ListedDate    string   `json:"listedDate"`
+	Images        []string `json:"images"`
+	Seller        string   `json:"seller"`
+	Badge         *string  `json:"badge,omitempty"`
+	BadgePosition *string  `json:"badgePosition,omitempty"`
+	Colour        *string  `json:"colour,omitempty"`
+	UpdatedAt     *string  `json:"updated_at,omitempty"`
+	DeletedAt     *string  `json:"deleted_at,omitempty"`
 }
 
 type ListingHandler struct {
@@ -56,19 +61,24 @@ func mapToListingDTO(lst listing.Listing) ListingDTO {
 	}
 
 	return ListingDTO{
-		ID:          lst.ID,
-		Category:    lst.Category.Name,
-		Material:    lst.Material.Name,
-		Title:       lst.Title,
-		Price:       lst.Price,
-		Condition:   lst.Condition,
-		Description: lst.Description,
-		Location:    lst.Location,
-		ListedDate:  lst.ListedDate,
-		Images:      images,
-		Seller:      lst.Seller,
-		UpdatedAt:   lst.UpdatedAt,
-		DeletedAt:   lst.DeletedAt,
+		ID:            lst.ID,
+		CategoryID:    lst.CategoryID,
+		Category:      lst.Category.Name,
+		MaterialID:    lst.MaterialID,
+		Material:      lst.Material.Name,
+		Title:         lst.Title,
+		Price:         lst.Price,
+		Condition:     lst.Condition,
+		Description:   lst.Description,
+		Location:      lst.Location,
+		ListedDate:    lst.ListedDate,
+		Images:        images,
+		Seller:        lst.Seller,
+		Badge:         lst.Badge,
+		BadgePosition: lst.BadgePosition,
+		Colour:        lst.Colour,
+		UpdatedAt:     lst.UpdatedAt,
+		DeletedAt:     lst.DeletedAt,
 	}
 }
 
@@ -136,29 +146,12 @@ func (h *ListingHandler) GetMyListings(c *gin.Context) {
 		return
 	}
 
-	previews := make([]ListingPreviewDTO, 0, len(listings))
+	myListings := make([]ListingDTO, 0, len(listings))
 	for _, l := range listings {
-		img := ""
-		if len(l.Images) > 0 {
-			img = l.Images[0].URL
-		}
-		previews = append(previews, ListingPreviewDTO{
-			ID:            l.ID,
-			SellerID:      l.Seller,
-			Title:         l.Title,
-			Category:      l.Category.Name,
-			Material:      l.Material.Name,
-			Price:         l.Price,
-			Image:         img,
-			Badge:         l.Badge,
-			BadgePosition: l.BadgePosition,
-			ListedDate:    l.ListedDate,
-			UpdatedAt:     l.UpdatedAt,
-			DeletedAt:     l.DeletedAt,
-		})
+		myListings = append(myListings, mapToListingDTO(l))
 	}
 
-	c.JSON(http.StatusOK, previews)
+	c.JSON(http.StatusOK, myListings)
 }
 
 func (h *ListingHandler) GetListing(c *gin.Context) {

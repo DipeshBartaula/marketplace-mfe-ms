@@ -11,6 +11,11 @@ env/
 
 # Project Specific
 listings.db
+data/*.db
+uploads/images/*
+!uploads/images/seed_jewelry.jpg
+!uploads/images/seed_leather.jpg
+!uploads/images/seed_watch.jpg
 
 # IDEs
 .idea/
@@ -22,3 +27,5 @@ listings.db
 
 # Testing
 .pytest_cache/
+
+*.db

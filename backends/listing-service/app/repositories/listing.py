@@ -11,7 +11,14 @@ class ListingRepository:
         return db.query(Listing).options(joinedload(Listing.category), joinedload(Listing.material), joinedload(Listing.images)).filter(Listing.id == listing_id).first()
 
     def get_listings(self, db: Session, skip: int = 0, limit: int = 100):
-        return db.query(Listing).options(joinedload(Listing.category), joinedload(Listing.material), joinedload(Listing.images)).offset(skip).limit(limit).all()
+        return (
+            db.query(Listing)
+            .options(joinedload(Listing.category), joinedload(Listing.material), joinedload(Listing.images))
+            .filter(Listing.deleted_at.is_(None))
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
 
     def get_listings_by_seller(self, db: Session, seller_id: str, skip: int = 0, limit: int = 100):
         return db.query(Listing).options(joinedload(Listing.category), joinedload(Listing.material), joinedload(Listing.images)).filter(Listing.seller == seller_id).offset(skip).limit(limit).all()
@@ -93,4 +100,3 @@ class ListingRepository:
             db.commit()
             db.refresh(db_listing)
         return db_listing
-

@@ -3,11 +3,7 @@ import ListingDetails from './pages/ListingDetails'
 import AddEditListing from './pages/AddEditListing'
 import { LandingPage } from './pages/LandingPage'
 import MyListings from './pages/MyListings'
-
-interface ShellProps {
-  getAuthSnapshot?: () => { isAuthenticated: boolean }
-  login?: () => Promise<void> | void
-}
+import type { ShellProps } from './lib/shellAuth'
 
 interface AppProps {
   shellProps?: ShellProps
@@ -17,10 +13,10 @@ function App({ shellProps }: AppProps) {
   return (
     <Routes>
       <Route path="/" element={<LandingPage shellProps={shellProps} />} />
-      <Route path="/add" element={<AddEditListing />} />
-      <Route path="/edit/:id" element={<AddEditListing />} />
+      <Route path="/add" element={<AddEditListing shellProps={shellProps} />} />
+      <Route path="/edit/:id" element={<AddEditListing shellProps={shellProps} />} />
       <Route path="/:id" element={<ListingDetails />} />
-      <Route path="/my-listings" element={<MyListings />} />
+      <Route path="/my-listings" element={<MyListings shellProps={shellProps} />} />
     </Routes>
   )
 }
