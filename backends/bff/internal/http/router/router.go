@@ -35,6 +35,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	registerAuthRoutes(router, deps)
 	registerAccountRoutes(router, deps.SessionManager, deps.ProfileClient)
 	registerListingRoutes(router, deps.SessionManager, deps.ListingClient)
+	registerFavoriteRoutes(router, deps.SessionManager, deps.ListingClient)
 
 	return router
 }

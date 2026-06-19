@@ -63,6 +63,9 @@ type Client interface {
 	CreateListing(ctx context.Context, claims auth.Claims, listingData string, files []FileUpload) (Listing, error)
 	UpdateListing(ctx context.Context, claims auth.Claims, id string, listingData string, files []FileUpload) (Listing, error)
 	DeleteListing(ctx context.Context, claims auth.Claims, id string) (Listing, error)
+	AddFavorite(ctx context.Context, claims auth.Claims, listingID string) (Listing, error)
+	GetFavorites(ctx context.Context, claims auth.Claims) ([]Listing, error)
+	RemoveFavorite(ctx context.Context, claims auth.Claims, listingID string) (Listing, error)
 }
 
 type APIError struct {
@@ -251,6 +254,63 @@ func (c *HTTPClient) doMultipartRequest(ctx context.Context, method string, url 
 
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
+	if err := c.addAuth(req, claims); err != nil {
+		return Listing{}, err
+	}
+
+	return httpx.DoJSON[Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) AddFavorite(ctx context.Context, claims auth.Claims, listingID string) (Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "favorites", listingID)
+	if err != nil {
+		return Listing{}, err
+	}
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodPost, endpoint, nil)
+	if err != nil {
+		return Listing{}, err
+	}
+	if err := c.addAuth(req, claims); err != nil {
+		return Listing{}, err
+	}
+
+	return httpx.DoJSON[Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) GetFavorites(ctx context.Context, claims auth.Claims) ([]Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "favorites/")
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.addAuth(req, claims); err != nil {
+		return nil, err
+	}
+
+	return httpx.DoJSON[[]Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) RemoveFavorite(ctx context.Context, claims auth.Claims, listingID string) (Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "favorites", listingID)
+	if err != nil {
+		return Listing{}, err
+	}
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodDelete, endpoint, nil)
+	if err != nil {
+		return Listing{}, err
+	}
 	if err := c.addAuth(req, claims); err != nil {
 		return Listing{}, err
 	}
