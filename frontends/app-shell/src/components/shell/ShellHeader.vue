@@ -78,6 +78,11 @@ async function goToMyListings() {
   navigateTo('/listings/my-listings')
 }
 
+async function goToFavorites() {
+  isProfileMenuOpen.value = false
+  navigateTo('/listings/favorites')
+}
+
 async function onLogoutClick() {
   isProfileMenuOpen.value = false
   await auth.logout()
@@ -157,6 +162,14 @@ function toggleThemeMode() {
               @click="goToMyListings"
             >
               My Listings
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              class="w-full justify-start rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-accent/10"
+              @click="goToFavorites"
+            >
+              Favorites
             </Button>
             <Button
               size="sm"
