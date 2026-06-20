@@ -1,32 +1,34 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
-import { Badge, Button, Card, Input, Select } from "../components/ui";
+import { Button, Card, Input, Select } from "../components/ui";
 import { signInWithShell, type ShellProps } from "../lib/shellAuth";
 import { listingService } from "../services/listingService";
 import type { ListingPreview } from "../types/listing";
 
 export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
-  const navigate = useNavigate()
-  const filterSectionRef = useRef<HTMLElement | null>(null)
+  const navigate = useNavigate();
+  const filterSectionRef = useRef<HTMLElement | null>(null);
   const [activeCategory, setActiveCategory] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [priceRange, setPriceRange] = useState("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [products, setProducts] = useState<ListingPreview[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null);
   const itemsPerPage = 8;
 
   useEffect(() => {
     setLoading(true);
-    setError(null)
+    setError(null);
     listingService
       .getListings()
       .then((data) => setProducts(data))
       .catch((err: unknown) => {
-        setProducts([])
-        setError(err instanceof Error ? err.message : 'Failed to load listings.')
+        setProducts([]);
+        setError(
+          err instanceof Error ? err.message : "Failed to load listings.",
+        );
       })
       .finally(() => setLoading(false));
   }, []);
@@ -46,7 +48,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
         searchTerm === "" ||
         product.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
         product.material.toLowerCase().includes(searchTerm.toLowerCase());
-      
+
       let matchesPrice = true;
       if (priceRange === "UNDER $1,000") {
         matchesPrice = product.price < 1000;
@@ -55,16 +57,19 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
       } else if (priceRange === "$10,000+") {
         matchesPrice = product.price >= 10000;
       }
-      
+
       return matchesCategory && matchesSearch && matchesPrice;
     });
   }, [activeCategory, searchTerm, priceRange, products]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / itemsPerPage));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredProducts.length / itemsPerPage),
+  );
 
   useEffect(() => {
     if (currentPage > totalPages) {
-      setCurrentPage(totalPages)
+      setCurrentPage(totalPages);
     }
   }, [currentPage, totalPages]);
 
@@ -96,19 +101,23 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
   };
 
   const handleStartCollecting = () => {
-    filterSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+    filterSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
 
   const handleBecomeSeller = async () => {
-    const isAuthenticated = shellProps?.getAuthSnapshot?.().isAuthenticated ?? false
+    const isAuthenticated =
+      shellProps?.getAuthSnapshot?.().isAuthenticated ?? false;
 
     if (isAuthenticated) {
-      navigate('/add')
-      return
+      navigate("/add");
+      return;
     }
 
-    await signInWithShell(shellProps)
-  }
+    await signInWithShell(shellProps);
+  };
 
   if (loading) {
     return (
@@ -117,7 +126,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
           Loading featured artifacts...
         </p>
       </main>
-    )
+    );
   }
 
   if (error) {
@@ -125,7 +134,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
       <main className="min-h-screen bg-background text-foreground px-6 py-10 flex items-center justify-center">
         <p className="text-lg text-destructive">{error}</p>
       </main>
-    )
+    );
   }
 
   const renderPageNumbers = () => {
@@ -208,7 +217,10 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
             />
           </div>
         </section>
-        <section ref={filterSectionRef} className="px-margin-edge max-w-container-max mx-auto py-6 md:py-8 lg:py-10 top-0 bg-surface/95 z-40 border-b border-outline-variant">
+        <section
+          ref={filterSectionRef}
+          className="px-margin-edge max-w-container-max mx-auto py-6 md:py-8 lg:py-10 top-0 bg-surface/95 z-40 border-b border-outline-variant"
+        >
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-4 md:gap-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-8 overflow-x-auto md:overflow-x-visible">
@@ -220,7 +232,9 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                     {categories.map((category) => (
                       <Button
                         key={category}
-                        variant={activeCategory === category ? "secondary" : "ghost"}
+                        variant={
+                          activeCategory === category ? "secondary" : "ghost"
+                        }
                         size="sm"
                         className="whitespace-nowrap rounded-full border-transparent text-label-caps uppercase tracking-[0.25em]"
                         onClick={() => handleCategoryChange(category)}
@@ -228,7 +242,12 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                         {category}
                       </Button>
                     ))}
-                    <Button variant="outline" size="sm" onClick={handleClearFilters} className="gap-2 ml-4">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleClearFilters}
+                      className="gap-2 ml-4"
+                    >
                       Clear filters
                       <X className="h-4 w-4" />
                     </Button>
@@ -239,7 +258,10 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,240px))]">
               <div className="min-w-0">
-                <label className="font-label-caps text-[9px] md:text-[10px] text-secondary-foreground block mb-2 tracking-widest" htmlFor="landing-search">
+                <label
+                  className="font-label-caps text-[9px] md:text-[10px] text-secondary-foreground block mb-2 tracking-widest"
+                  htmlFor="landing-search"
+                >
                   SEARCH
                 </label>
                 <div className="relative">
@@ -254,13 +276,21 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                 </div>
               </div>
               <div>
-                <label className="font-label-caps text-[9px] md:text-[10px] text-secondary-foreground block mb-2 tracking-widest" htmlFor="landing-price">
+                <label
+                  className="font-label-caps text-[9px] md:text-[10px] text-secondary-foreground block mb-2 tracking-widest"
+                  htmlFor="landing-price"
+                >
                   PRICE RANGE
                 </label>
-                <Select id="landing-price" className="text-[11px] uppercase tracking-[0.2em]" value={priceRange} onChange={(e) => {
-                  setPriceRange(e.target.value);
-                  setCurrentPage(1);
-                }}>
+                <Select
+                  id="landing-price"
+                  className="text-[11px] uppercase tracking-[0.2em]"
+                  value={priceRange}
+                  onChange={(e) => {
+                    setPriceRange(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
                   <option value="ALL">ALL PRICE POINTS</option>
                   <option value="UNDER $1,000">UNDER $1,000</option>
                   <option value="$1,000 — $5,000">$1,000 — $5,000</option>
@@ -278,7 +308,8 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                   No listings match your filters.
                 </p>
                 <p className="font-body-md text-sm md:text-base text-secondary-foreground mb-6">
-                  Try clearing the filters or adjusting your search and price range.
+                  Try clearing the filters or adjusting your search and price
+                  range.
                 </p>
                 <Button variant="secondary" onClick={handleClearFilters}>
                   Clear filters
@@ -286,8 +317,15 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
               </div>
             ) : (
               paginatedProducts.map((product, index) => (
-                <Card asChild key={product.id} className="group mb-8 border-0 rounded-md">
-                  <Link to={`/${product.id}`} className="block overflow-hidden">
+                <Card
+                  asChild
+                  key={product.id}
+                  className="group mb-8 border-0 rounded-md"
+                >
+                  <Link
+                    to={`/listing/${product.id}`}
+                    className="block overflow-hidden"
+                  >
                     <div
                       className={`aspect-square bg-surface-container${index % 4 === 0 ? "" : index % 4 === 1 ? "-high" : index % 4 === 2 ? "-low" : ""} overflow-hidden relative`}
                     >
@@ -353,8 +391,16 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                   </button>
                 </div>
                 <span className="mt-2 md:mt-4 lg:mt-10 font-label-caps text-secondary-foreground opacity-70 uppercase tracking-[0.3em] text-[8px] md:text-[9px]">
-                  Showing {filteredProducts.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}-
-                  {Math.min(currentPage * itemsPerPage, filteredProducts.length)} of {filteredProducts.length} results
+                  Showing{" "}
+                  {filteredProducts.length === 0
+                    ? 0
+                    : (currentPage - 1) * itemsPerPage + 1}
+                  -
+                  {Math.min(
+                    currentPage * itemsPerPage,
+                    filteredProducts.length,
+                  )}{" "}
+                  of {filteredProducts.length} results
                 </span>
               </div>
             )}
