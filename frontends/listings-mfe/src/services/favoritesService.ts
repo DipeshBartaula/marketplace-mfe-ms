@@ -1,13 +1,26 @@
 import { ListingPreview } from "../types/listing";
 import { requestJson } from "./listingService";
+import { normalizeAssetUrl } from "../lib/listing-utils";
 
 export const favoritesService = {
-  async getAll(): Promise<ListingPreview[]> {
-    return await requestJson<ListingPreview[]>("/api/v1/favorites", {
-      credentials: "include",
-      includeCsrf: true,
-    });
-  },
+async getAll(): Promise<ListingPreview[]> {
+  const data = await requestJson<any[]>("/api/v1/favorites", {
+    credentials: "include",
+    includeCsrf: true,
+  });
+
+  return data.map(item => ({
+    id: item.id,
+    title: item.title,
+    category: item.category,
+    material: item.material,
+    price: Number(item.price),
+    image: normalizeAssetUrl(item.image), 
+    badge: item.badge,
+    badgePosition: item.badgePosition,
+  }));
+},
+  
 
   async add(id: string): Promise<void> {
     await requestJson(`/api/v1/favorites/${id}`, {

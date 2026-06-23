@@ -102,7 +102,7 @@ export default function Favorites({ shellProps }: { shellProps?: ShellProps }) {
                           e.stopPropagation();
                         }}
                       >
-                        <Heart className="mr-2" /> Remove
+                        Remove from Favorites
                       </Button>
                     </AlertDialogTrigger>
 

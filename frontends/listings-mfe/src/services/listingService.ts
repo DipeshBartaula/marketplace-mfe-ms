@@ -3,13 +3,16 @@ import type {
   ListingApiResponse,
   ListingPreviewApiResponse,
   ListingPreview,
-  Seller,
   TaxonomyOption,
 } from "../types/listing";
-import type {
-  ListingImageValue,
-  ListingMutationInput,
-} from "../types/listingForm";
+import type { ListingMutationInput } from "../types/listingForm";
+
+import {
+  normalizeAssetUrl,
+  getStoredAssetUrl,
+  normalizeSeller,
+  getImageUrls,
+} from "../lib/listing-utils";
 
 const API_BASE_URL = "/api/v1/listings";
 const ASSET_BASE_URL = "http://localhost:8000";
@@ -32,65 +35,6 @@ const getCookieValue = (name: string): string => {
       .find((part) => part.startsWith(needle))
       ?.slice(needle.length) ?? ""
   );
-};
-
-const normalizeAssetUrl = (url: string): string => {
-  if (!url) return "";
-  if (/^(?:https?:|data:|blob:)/.test(url)) return url;
-  return new URL(url, ASSET_BASE_URL).toString();
-};
-
-const getStoredAssetUrl = (url: string): string => {
-  if (!url || /^(?:data:|blob:)/.test(url)) return url;
-  if (!/^https?:/.test(url)) return url;
-
-  try {
-    const parsedUrl = new URL(url);
-    const assetBaseUrl = new URL(ASSET_BASE_URL);
-
-    if (parsedUrl.origin !== assetBaseUrl.origin) {
-      return url;
-    }
-
-    return `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`;
-  } catch {
-    return url;
-  }
-};
-
-const normalizeSeller = (seller: unknown): Seller => {
-  if (seller && typeof seller === "object") {
-    const value = seller as Partial<Seller>;
-    return {
-      name: value.name ?? "Seller",
-      avatar: value.avatar ?? DEFAULT_AVATAR,
-      rating: value.rating ?? 0,
-      reviewsCount: value.reviewsCount ?? 0,
-    };
-  }
-
-  const sellerId = typeof seller === "string" ? seller : "";
-  return {
-    name: sellerId ? `Seller ${sellerId.slice(0, 8)}` : "Seller",
-    avatar: DEFAULT_AVATAR,
-    rating: 0,
-    reviewsCount: 0,
-  };
-};
-
-const getImageUrls = (item: { images?: unknown }): string[] => {
-  if (!Array.isArray(item.images)) return [];
-
-  return item.images
-    .map((image) => {
-      if (typeof image === "string") return image;
-      if (image && typeof image === "object" && "url" in image) {
-        return String((image as { url?: unknown }).url ?? "");
-      }
-      return "";
-    })
-    .map(normalizeAssetUrl)
-    .filter(Boolean);
 };
 
 const normalizeListing = (item: ListingApiResponse): Listing => ({
@@ -268,17 +212,17 @@ export const listingService = {
     return normalizeListing(data);
   },
 
-  async getMyListings(): Promise<
+async getMyListings(): Promise<
     (Listing & { status: "available" | "sold" })[]
-  > {
-    const data = await requestJson<ListingApiResponse[]>(
-      `${API_BASE_URL}/me?skip=0&limit=100`,
-    );
+> {
+  const data = await requestJson<ListingApiResponse[]>(
+    `${API_BASE_URL}/me?skip=0&limit=100`,
+  );
     return data.map((item) => ({
       ...normalizeListing(item),
       status: item.deleted_at ? "sold" : "available",
     }));
-  },
+},
 
   async deleteListing(id: string): Promise<Listing> {
     const data = await fetchMutation<ListingApiResponse>(

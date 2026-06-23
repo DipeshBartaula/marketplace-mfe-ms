@@ -15,7 +15,7 @@ import { favoritesService } from "../services/favoritesService";
 import { toast } from "sonner";
 
 export default function ListingDetails() {
-const { id } = useParams();
+  const { id } = useParams();
   const navigate = useNavigate();
 
   const [listing, setListing] = useState<Listing | null>(null);
@@ -64,26 +64,25 @@ const { id } = useParams();
     };
   }, [id]);
 
-useEffect(() => {
-  if (!listing) return;
+  useEffect(() => {
+    if (!listing) return;
 
-  let mounted = true;
-  const currentListing = listing; 
+    let mounted = true;
+    const currentListing = listing;
 
-  async function loadFavorite() {
-    try {
-      const saved = await favoritesService.isFavorite(currentListing.id);
-      if (mounted) setIsSaved(saved);
-    } catch {}
-  }
+    async function loadFavorite() {
+      try {
+        const saved = await favoritesService.isFavorite(currentListing.id);
+        if (mounted) setIsSaved(saved);
+      } catch {}
+    }
 
-  loadFavorite();
+    loadFavorite();
 
-  return () => {
-    mounted = false;
-  };
-}, [listing]);
-
+    return () => {
+      mounted = false;
+    };
+  }, [listing]);
 
   if (loading) {
     return (
@@ -231,7 +230,7 @@ useEffect(() => {
                 <MessageSquare className="w-5 h-5 mr-2" /> Message Seller
               </Button>
               <Button
-                variant={"outline"}
+                variant={isSaved ? "destructive" : "outline"}
                 size="lg"
                 className="w-full text-base h-12 text-primary hover:text-primary hover:bg-primary/5 border-primary/20"
                 onClick={async () => {
@@ -255,8 +254,10 @@ useEffect(() => {
                   }
                 }}
               >
-                <Heart className="w-5 h-5 mr-2" />
-                {isSaved ? "Saved" : "Save for Later"}
+                <Heart
+                  className={`w-5 h-5 mr-2 ${isSaved ? "fill-current" : ""}`}
+                />
+                {isSaved ? "Remove from favorites" : "Add to favorites"}
               </Button>
             </div>
 
@@ -264,11 +265,17 @@ useEffect(() => {
             <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-full overflow-hidden border border-border">
-                  <img
-                    src={listing.seller.avatar}
-                    alt={listing.seller.name}
-                    className="w-full h-full object-cover"
-                  />
+                  {listing.seller.avatar ? (
+                    <img
+                      src={listing.seller.avatar}
+                      alt={listing.seller.name}
+                      className="h-10 w-10 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-lg font-semibold">
+                      {listing.seller.name.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <h3 className="font-medium text-foreground">

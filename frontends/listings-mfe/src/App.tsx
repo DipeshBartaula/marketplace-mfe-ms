@@ -5,7 +5,6 @@ import { LandingPage } from "./pages/LandingPage";
 import MyListings from "./pages/MyListings";
 import type { ShellProps } from "./lib/shellAuth";
 import Favorites from "./pages/Favorites";
-import SellerProfile from "./pages/SellerProfile";
 import { Toaster } from "./components/ui/sonner";
 interface AppProps {
   shellProps?: ShellProps;
