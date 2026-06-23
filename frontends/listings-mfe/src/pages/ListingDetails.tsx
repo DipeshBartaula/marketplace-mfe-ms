@@ -82,7 +82,7 @@ export default function ListingDetails() {
     return () => {
       mounted = false;
     };
-  }, [listing]);
+  }, [listing, id]);
 
   if (loading) {
     return (
