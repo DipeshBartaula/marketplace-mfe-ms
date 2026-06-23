@@ -79,6 +79,7 @@ func main() {
 		ProfileClient:  profileClient,
 		ListingClient:  listingClient,
 		OIDCClient:     oidcClient,
+		TokenProvider:  tokenProvider,
 	})
 
 	srv := &http.Server{

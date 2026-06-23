@@ -120,22 +120,33 @@ func (d *Database) GetConversation(ctx context.Context, id string) (Conversation
 	return c, err
 }
 
-func (d *Database) CreateOrGetConversation(ctx context.Context, listingID, buyerID, sellerID string) (Conversation, error) {
-	newID := uuid.New().String()
-	
+func (d *Database) CreateOrGetConversation(ctx context.Context, listingID, initiatorID, otherUserID string) (Conversation, error) {
+	// First, try to find an existing conversation
 	query := `
+		SELECT id, listing_id, buyer_id, seller_id
+		FROM conversations
+		WHERE listing_id = ? AND ((buyer_id = ? AND seller_id = ?) OR (buyer_id = ? AND seller_id = ?))
+	`
+	var c Conversation
+	err := d.db.QueryRowContext(ctx, query, listingID, initiatorID, otherUserID, otherUserID, initiatorID).Scan(&c.ID, &c.ListingID, &c.BuyerID, &c.SellerID)
+	if err == nil {
+		return c, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Conversation{}, fmt.Errorf("failed to query existing conversation: %w", err)
+	}
+
+	newID := uuid.New().String()
+	insertQuery := `
 		INSERT INTO conversations (id, listing_id, buyer_id, seller_id)
 		VALUES (?, ?, ?, ?)
-		ON CONFLICT(listing_id, buyer_id) DO UPDATE SET listing_id=listing_id
 		RETURNING id, listing_id, buyer_id, seller_id
 	`
-	
-	var c Conversation
-	err := d.db.QueryRowContext(ctx, query, newID, listingID, buyerID, sellerID).Scan(
+	err = d.db.QueryRowContext(ctx, insertQuery, newID, listingID, initiatorID, otherUserID).Scan(
 		&c.ID, &c.ListingID, &c.BuyerID, &c.SellerID,
 	)
 	if err != nil {
-		return Conversation{}, fmt.Errorf("upsert conversation query failed: %w", err)
+		return Conversation{}, fmt.Errorf("insert conversation query failed: %w", err)
 	}
 	
 	return c, nil

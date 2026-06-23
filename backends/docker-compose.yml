@@ -51,6 +51,7 @@ services:
     environment:
       PROFILE_SERVICE_BASE_URL: http://profile-service:8081
       LISTING_SERVICE_BASE_URL: http://listing-service:8000
+      CHAT_SERVICE_BASE_URL: http://chat-service:8082
       REDIS_ADDR: redis:6379
     ports:
       - "8080:8080"

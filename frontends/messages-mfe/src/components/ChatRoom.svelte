@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { chatService } from '../services/chatService';
   
-  let { listingId, sellerId, userId, token, onBack } = $props<{
+  let { listingId, sellerId, userId, onBack } = $props<{
     listingId: string;
     sellerId: string;
     userId: string;
-    token: string;
     onBack: () => void;
   }>();
 
@@ -14,6 +14,7 @@
   let isLoading = $state(true);
   let error = $state("");
   let inputMessage = $state("");
+  let otherUserName = $state("");
   let ws = $state<WebSocket | null>(null);
   let messagesEndRef = $state<HTMLElement | null>(null);
   let listingData = $state<any>(null);
@@ -47,33 +48,27 @@
         console.error("Failed to fetch listing details", e);
       }
 
-      // 1. Create or get conversation
-      const convRes = await fetch('http://localhost:8082/api/conversations', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ listing_id: listingId, seller_id: sellerId })
-      });
-      
-      if (!convRes.ok) {
-        throw new Error('Failed to join conversation');
+      // 0.5. Fetch Other Participant Details
+      try {
+        const profile = await chatService.getUserProfile(sellerId);
+        otherUserName = profile.displayName || sellerId;
+      } catch (e) {
+        otherUserName = sellerId;
       }
-      
-      const conv = await convRes.json();
+
+      // 1. Create or get conversation
+      const conv = await chatService.joinConversation(listingId, sellerId);
       conversationId = conv.id;
 
       // 2. Fetch history
-      const msgRes = await fetch(`http://localhost:8082/api/conversations/${conversationId}/messages`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (msgRes.ok) {
-        messages = await msgRes.json() || [];
+      try {
+        messages = await chatService.getMessages(conversationId) || [];
+      } catch (e) {
+        messages = [];
       }
 
       // 3. Connect WebSocket
-      const wsUrl = `ws://localhost:8082/api/ws?conversation_id=${conversationId}&token=${token}`;
+      const wsUrl = chatService.getWebSocketUrl(conversationId);
       ws = new WebSocket(wsUrl);
 
       ws.onmessage = async (event) => {
@@ -149,7 +144,7 @@
     <div class="flex flex-col ml-1">
       <h2 class="text-sm font-medium tracking-tight leading-none truncate w-48">{listingData?.title || `Listing: ${listingId}`}</h2>
       {#if !isLoading && conversationId}
-        <span class="text-[10px] text-muted-foreground mt-1">Live Chat</span>
+        <span class="text-[10px] text-muted-foreground mt-1">Live Chat with {otherUserName}</span>
       {/if}
     </div>
   </div>
@@ -173,11 +168,16 @@
       {#each messages as msg}
         {@const isMe = msg.sender_id === userId}
         <div class={`flex w-full ${isMe ? 'justify-end' : 'justify-start'}`}>
-          <div class={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${isMe ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm'}`}>
-            <p class="break-words">{msg.message_text}</p>
-            <span class={`text-[9px] block mt-1 ${isMe ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-              {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </span>
+          <div class="flex flex-col gap-1 max-w-[80%]">
+            {#if !isMe}
+              <span class="text-[10px] text-muted-foreground ml-1">{otherUserName}</span>
+            {/if}
+            <div class={`rounded-2xl px-4 py-2 text-sm ${isMe ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm'}`}>
+              <p class="break-words">{msg.message_text}</p>
+              <span class={`text-[9px] block mt-1 ${isMe ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </div>
           </div>
         </div>
       {/each}

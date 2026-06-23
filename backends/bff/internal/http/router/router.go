@@ -6,6 +6,7 @@ import (
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/downstream"
 	httpcore "example.com/microfrontends-and-microservices/backends/bff/internal/http"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/oidcclient"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/session"
@@ -19,6 +20,7 @@ type Dependencies struct {
 	ProfileClient  profile.Client
 	ListingClient  listing.Client
 	OIDCClient     *oidcclient.Client
+	TokenProvider  *downstream.TokenProvider
 }
 
 func NewRouter(deps Dependencies) *gin.Engine {
@@ -35,6 +37,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	registerAuthRoutes(router, deps)
 	registerAccountRoutes(router, deps.SessionManager, deps.ProfileClient)
 	registerListingRoutes(router, deps.SessionManager, deps.ListingClient)
+	registerChatRoutes(router, deps)
 
 	return router
 }

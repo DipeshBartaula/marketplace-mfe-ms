@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import ChatRoom from './ChatRoom.svelte';
+  import { chatService } from '../services/chatService';
   
   let { authProps = {} } = $props();
 
@@ -65,16 +66,7 @@
     isLoading = true;
     error = "";
     try {
-      const response = await fetch('http://localhost:8082/api/conversations', {
-        headers: {
-          'Authorization': `Bearer dev-${userId}`
-        }
-      });
-      if (!response.ok) {
-        throw new Error(`Failed to load chats: ${response.statusText}`);
-      }
-      const data = await response.json();
-      const chatsList = data || [];
+      const chatsList = await chatService.getConversations();
       
       // Fetch listing details for each chat to show images and titles
       chats = await Promise.all(chatsList.map(async (chat: any) => {
@@ -93,6 +85,15 @@
         } catch (e) {
           console.error("Failed to fetch listing details for chat", e);
         }
+
+        const otherUserId = chat.buyer_id === userId ? chat.seller_id : chat.buyer_id;
+        try {
+          const profile = await chatService.getUserProfile(otherUserId);
+          chat.otherUserName = profile.displayName || otherUserId;
+        } catch (e) {
+          chat.otherUserName = otherUserId;
+        }
+
         return chat;
       }));
     } catch (err: any) {
@@ -121,7 +122,6 @@
     listingId={activeListingId} 
     sellerId={activeSellerId || ''}
     userId={userId}
-    token={`dev-${userId}`}
     onBack={closeChat}
   />
 {:else}
@@ -174,7 +174,7 @@
                   <span class="truncate font-medium text-sm">{chat.listingTitle || `Listing: ${chat.listing_id}`}</span>
                   <span class="shrink-0 text-[10px] text-muted-foreground">{chat.last_message_at ? new Date(chat.last_message_at).toLocaleDateString() : ''}</span>
                 </div>
-                <span class="truncate text-xs text-muted-foreground mt-0.5">Participant: {chat.buyer_id === userId ? chat.seller_id : chat.buyer_id}</span>
+                <span class="truncate text-xs text-muted-foreground mt-0.5">{chat.otherUserName}</span>
               </div>
             </button>
           {/each}
