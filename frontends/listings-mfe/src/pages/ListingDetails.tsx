@@ -67,22 +67,8 @@ export default function ListingDetails() {
   useEffect(() => {
     if (!listing) return;
 
-    let mounted = true;
-    const currentListing = listing;
-
-    async function loadFavorite() {
-      try {
-        const saved = await favoritesService.isFavorite(currentListing.id);
-        if (mounted) setIsSaved(saved);
-      } catch {}
-    }
-
-    loadFavorite();
-
-    return () => {
-      mounted = false;
-    };
-  }, [listing, id]);
+    favoritesService.isFavorite(listing.id).then(setIsSaved);
+  }, [listing]);
 
   if (loading) {
     return (

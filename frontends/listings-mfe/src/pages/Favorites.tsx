@@ -66,11 +66,14 @@ export default function Favorites({ shellProps }: { shellProps?: ShellProps }) {
           {favorites.map((listing) => (
             <Card
               key={listing.id}
-              className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all">
+              className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all"
+            >
               <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:gap-6">
                 <div
                   className="flex flex-col md:flex-row md:items-center gap-4 cursor-pointer flex-1"
-                  onClick={() => navigate(`/listing/${listing.id}`)}
+                  onClick={() =>
+                    navigate(`/listing/${listing.id}`, { replace: true })
+                  }
                 >
                   <img
                     src={listing.image}
