@@ -66,28 +66,30 @@ export default function Favorites({ shellProps }: { shellProps?: ShellProps }) {
           {favorites.map((listing) => (
             <Card
               key={listing.id}
-              className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all"
-              onClick={() => navigate(`/listing/${listing.id}`)}
-            >
+              className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all">
               <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:gap-6">
-                <img
-                  src={listing.image}
-                  alt={listing.title}
-                  className="h-28 w-full rounded-3xl object-cover md:h-32 md:w-40"
-                />
+                <div
+                  className="flex flex-col md:flex-row md:items-center gap-4 cursor-pointer flex-1"
+                  onClick={() => navigate(`/listing/${listing.id}`)}
+                >
+                  <img
+                    src={listing.image}
+                    alt={listing.title}
+                    className="h-28 w-full rounded-3xl object-cover md:h-32 md:w-40"
+                  />
 
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                    {listing.category}
-                  </p>
-                  <h2 className="truncate text-xl font-semibold text-foreground">
-                    {listing.title}
-                  </h2>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {listing.material}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                      {listing.category}
+                    </p>
+                    <h2 className="truncate text-xl font-semibold text-foreground">
+                      {listing.title}
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                      {listing.material}
+                    </p>
+                  </div>
                 </div>
-
                 <div className="flex flex-col gap-2 self-start md:self-stretch">
                   <span className="text-lg font-semibold text-foreground">
                     ${listing.price}
