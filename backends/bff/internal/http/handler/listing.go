@@ -127,6 +127,33 @@ func (h *ListingHandler) GetListings(c *gin.Context) {
 	c.JSON(http.StatusOK, previews)
 }
 
+func (h *ListingHandler) GetSellerListings(c *gin.Context) {
+	sellerID := c.Param("id")
+	if sellerID == "" {
+		c.Error(httpcore.NewAPIError(http.StatusBadRequest, "missing_id", "seller id is required"))
+		return
+	}
+
+	skipStr := c.DefaultQuery("skip", "0")
+	limitStr := c.DefaultQuery("limit", "100")
+
+	skip, _ := strconv.Atoi(skipStr)
+	limit, _ := strconv.Atoi(limitStr)
+
+	listings, err := h.listingClient.GetListingsBySeller(c.Request.Context(), sellerID, skip, limit)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+
+	sellerListings := make([]ListingDTO, 0, len(listings))
+	for _, l := range listings {
+		sellerListings = append(sellerListings, mapToListingDTO(l))
+	}
+
+	c.JSON(http.StatusOK, sellerListings)
+}
+
 func (h *ListingHandler) GetMyListings(c *gin.Context) {
 	claims, ok := auth.ClaimsFromContext(c.Request.Context())
 	if !ok {

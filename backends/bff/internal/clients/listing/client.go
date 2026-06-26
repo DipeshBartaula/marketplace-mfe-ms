@@ -56,6 +56,7 @@ type FileUpload struct {
 
 type Client interface {
 	GetListings(ctx context.Context, skip int, limit int) ([]Listing, error)
+	GetListingsBySeller(ctx context.Context, sellerID string, skip int, limit int) ([]Listing, error)
 	GetMyListings(ctx context.Context, claims auth.Claims, skip int, limit int) ([]Listing, error)
 	GetCategories(ctx context.Context) ([]Category, error)
 	GetMaterials(ctx context.Context) ([]Material, error)
@@ -102,6 +103,23 @@ func NewHTTPClient(baseURL string, audience string, provider TokenProvider, clie
 
 func (c *HTTPClient) GetListings(ctx context.Context, skip int, limit int) ([]Listing, error) {
 	endpoint, err := httpx.JoinPath(c.baseURL, "listings/")
+	if err != nil {
+		return nil, err
+	}
+	endpoint = fmt.Sprintf("%s?skip=%d&limit=%d", endpoint, skip, limit)
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpx.DoJSON[[]Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) GetListingsBySeller(ctx context.Context, sellerID string, skip int, limit int) ([]Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "listings", "seller", sellerID)
 	if err != nil {
 		return nil, err
 	}
