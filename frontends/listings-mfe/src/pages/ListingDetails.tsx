@@ -13,8 +13,13 @@ import { listingService } from "../services/listingService";
 import type { Listing } from "../types/listing";
 import { favoritesService } from "../services/favoritesService";
 import { toast } from "sonner";
+import { ShellProps } from "../lib/shellAuth";
 
-export default function ListingDetails() {
+export default function ListingDetails({
+  shellProps,
+}: {
+  shellProps?: ShellProps;
+}) {
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -26,6 +31,8 @@ export default function ListingDetails() {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const [isSaved, setIsSaved] = useState(false);
+
+  const isLoggedIn = shellProps?.getAuthSnapshot?.().isAuthenticated ?? false;
 
   useEffect(() => {
     if (!id) {
@@ -67,8 +74,16 @@ export default function ListingDetails() {
   useEffect(() => {
     if (!listing) return;
 
-    favoritesService.isFavorite(listing.id).then(setIsSaved);
-  }, [listing]);
+    if (!isLoggedIn) {
+      setIsSaved(false);
+      return;
+    }
+
+    favoritesService
+      .isFavorite(listing.id)
+      .then(setIsSaved)
+      .catch(() => setIsSaved(false));
+  }, [listing, isLoggedIn]);
 
   if (loading) {
     return (
@@ -222,6 +237,11 @@ export default function ListingDetails() {
                 onClick={async () => {
                   if (!listing) return;
 
+                  if (!isLoggedIn) {
+                    shellProps?.login?.();
+                    return;
+                  }
+
                   try {
                     const nextSaved = await favoritesService.toggle(listing.id);
                     setIsSaved(nextSaved);
@@ -235,7 +255,7 @@ export default function ListingDetails() {
                         position: "bottom-right",
                       });
                     }
-                  } catch (err) {
+                  } catch {
                     toast.error("Failed to update favorites");
                   }
                 }}
