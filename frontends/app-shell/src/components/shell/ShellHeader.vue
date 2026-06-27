@@ -2,13 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Moon, Sun, Plus } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/composables/useAuth'
 import { useTheme } from '@/composables/useTheme'
 
 const auth = useAuth()
+const { avatarPreviewUrl } = auth
 const theme = useTheme()
 const isDarkTheme = computed(() => theme.isDark.value)
 const isProfileMenuOpen = ref(false)
@@ -31,7 +32,7 @@ onBeforeUnmount(() => {
 const authButtonText = computed(() => {
   if (!auth.isConfigured) return 'Auth Setup'
   if (auth.state.isLoading) return 'Loading...'
-  return auth.state.isAuthenticated ? auth.displayName.value : 'Login'
+  return auth.state.isAuthenticated ? auth.displayName.value : 'Sign in'
 })
 
 const profileEmail = computed(() => {
@@ -136,6 +137,7 @@ function toggleThemeMode() {
           @click="onAuthClick"
         >
           <Avatar v-if="auth.state.isAuthenticated" class="size-6">
+            <AvatarImage v-if="avatarPreviewUrl" :src="avatarPreviewUrl" alt="Profile photo" />
             <AvatarFallback class="text-xs font-semibold text-muted-foreground">
               {{ auth.initials }}
             </AvatarFallback>
@@ -145,28 +147,38 @@ function toggleThemeMode() {
 
         <div
           v-if="auth.state.isAuthenticated && isProfileMenuOpen"
-          class="absolute right-0 z-50 mt-2 w-72 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
+          class="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
         >
-          <p class="text-sm font-medium text-foreground">{{ auth.displayName }}</p>
-          <p v-if="profileEmail" class="mt-1 truncate text-xs text-muted-foreground">{{ profileEmail }}</p>
-          <div class="mt-3 space-y-1">
+          <div class="flex items-center gap-3 border-b border-border bg-muted/30 px-4 py-4">
+            <Avatar class="size-10 shrink-0">
+              <AvatarImage v-if="avatarPreviewUrl" :src="avatarPreviewUrl" alt="Profile photo" />
+              <AvatarFallback class="text-sm font-semibold text-muted-foreground">
+                {{ auth.initials }}
+              </AvatarFallback>
+            </Avatar>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-foreground">{{ auth.displayName }}</p>
+              <p v-if="profileEmail" class="truncate text-xs text-muted-foreground">{{ profileEmail }}</p>
+            </div>
+          </div>
+          <div class="space-y-1 p-2">
             <Button
               size="sm"
               variant="ghost"
-              class="w-full justify-start rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-accent/10"
+              class="w-full justify-start rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
               @click="goToMyListings"
             >
-              My Listings
+              My listings
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              class="w-full justify-start rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-accent/10"
+              class="w-full justify-start rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
               @click="goToAccount"
             >
-              Account
+              Account settings
             </Button>
-            <Button size="sm" variant="outline" class="w-full" @click="onLogoutClick">Logout</Button>
+            <Button size="sm" variant="outline" class="mt-1 w-full" @click="onLogoutClick">Sign out</Button>
           </div>
         </div>
       </div>

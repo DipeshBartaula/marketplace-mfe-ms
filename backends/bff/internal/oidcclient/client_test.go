@@ -227,6 +227,11 @@ func TestFetchUserInfoSuccess(t *testing.T) {
 			"sub":                "user-123",
 			"email":              "user@example.com",
 			"name":               "User Name",
+			"given_name":         "User",
+			"family_name":        "Name",
+			"nickname":           "username",
+			"gender":             "male",
+			"locale":             "en",
 			"preferred_username": "user.name",
 		})
 	}))
@@ -239,6 +244,9 @@ func TestFetchUserInfoSuccess(t *testing.T) {
 	}
 	if info.Subject != "user-123" || info.Email != "user@example.com" || info.Name != "User Name" || info.PreferredUsername != "user.name" {
 		t.Fatalf("unexpected userinfo payload: %+v", info)
+	}
+	if info.GivenName != "User" || info.FamilyName != "Name" || info.Nickname != "username" || info.Gender != "male" || info.Locale != "en" {
+		t.Fatalf("unexpected extended userinfo payload: %+v", info)
 	}
 }
 

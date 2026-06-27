@@ -20,6 +20,8 @@ type Config struct {
 	OIDCPostLogoutRedirectURL string
 	OIDCScope                 string
 	OIDCStateSigningSecret    string
+	ZitadelAPIBaseURL         string
+	ZitadelServiceUserPAT     string
 	ProfileServiceBaseURL     string
 	ProfileServiceAudience    string
 	ListingServiceBaseURL     string
@@ -48,8 +50,10 @@ func LoadFromEnv() (Config, error) {
 		OIDCPrivateKeyID:          strings.TrimSpace(os.Getenv("OIDC_PRIVATE_KEY_ID")),
 		OIDCRedirectURL:           strings.TrimSpace(os.Getenv("OIDC_REDIRECT_URL")),
 		OIDCPostLogoutRedirectURL: strings.TrimSpace(os.Getenv("OIDC_POST_LOGOUT_REDIRECT_URL")),
-		OIDCScope:                 getOrDefault("OIDC_SCOPE", "openid profile email"),
+		OIDCScope:                 getOrDefault("OIDC_SCOPE", "openid profile email offline_access urn:zitadel:iam:org:project:id:zitadel:aud"),
 		OIDCStateSigningSecret:    strings.TrimSpace(os.Getenv("OIDC_STATE_SIGNING_SECRET")),
+		ZitadelAPIBaseURL:         strings.TrimSpace(os.Getenv("ZITADEL_API_BASE_URL")),
+		ZitadelServiceUserPAT:     strings.TrimSpace(os.Getenv("ZITADEL_SERVICE_USER_PAT")),
 		ProfileServiceBaseURL:     strings.TrimSpace(os.Getenv("PROFILE_SERVICE_BASE_URL")),
 		ProfileServiceAudience:    getOrDefault("PROFILE_SERVICE_AUDIENCE", "profile-service"),
 		ListingServiceBaseURL:     strings.TrimSpace(os.Getenv("LISTING_SERVICE_BASE_URL")),
@@ -162,6 +166,9 @@ func (c Config) Validate() error {
 	}
 	if len(c.AllowedOrigins) == 0 {
 		return fmt.Errorf("ALLOWED_ORIGINS must not be empty")
+	}
+	if strings.TrimSpace(c.ZitadelAPIBaseURL) == "" {
+		c.ZitadelAPIBaseURL = strings.TrimRight(strings.TrimSpace(c.OIDCIssuerURL), "/")
 	}
 
 	return nil

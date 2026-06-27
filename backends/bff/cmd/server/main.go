@@ -16,6 +16,8 @@ import (
 	httpserver "example.com/microfrontends-and-microservices/backends/bff/internal/http/router"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/oidcclient"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/session"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/zitadelassets"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/zitadeluser"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -71,6 +73,8 @@ func main() {
 
 	profileClient := profile.NewHTTPClient(cfg.ProfileServiceBaseURL, cfg.ProfileServiceAudience, tokenProvider, httpClient)
 	listingClient := listing.NewHTTPClient(cfg.ListingServiceBaseURL, "listing-service", tokenProvider, httpClient)
+	zitadelUserClient := zitadeluser.New(cfg.ZitadelAPIBaseURL, cfg.ZitadelServiceUserPAT, httpClient)
+	zitadelAssetsClient := zitadelassets.New(cfg.OIDCIssuerURL, httpClient)
 
 	router := httpserver.NewRouter(httpserver.Dependencies{
 		Config:         cfg,
@@ -79,6 +83,8 @@ func main() {
 		ProfileClient:  profileClient,
 		ListingClient:  listingClient,
 		OIDCClient:     oidcClient,
+		ZitadelUser:    zitadelUserClient,
+		ZitadelAssets:  zitadelAssetsClient,
 	})
 
 	srv := &http.Server{
