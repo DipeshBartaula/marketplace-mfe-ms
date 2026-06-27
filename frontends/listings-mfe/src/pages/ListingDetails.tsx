@@ -243,17 +243,23 @@ export default function ListingDetails({
                   }
 
                   try {
-                    const nextSaved = await favoritesService.toggle(listing.id);
+                    const wasSaved = isSaved;
+                    const nextSaved = await favoritesService.toggle(
+                      listing.id,
+                      wasSaved,
+                    );
                     setIsSaved(nextSaved);
 
-                    if (nextSaved) {
+                    if (!wasSaved && nextSaved) {
                       toast.success(`Added ${listing.title} to favorites`, {
                         position: "bottom-right",
                       });
-                    } else {
+                    } else if (wasSaved && !nextSaved) {
                       toast.error(`Removed ${listing.title} from favorites`, {
                         position: "bottom-right",
                       });
+                    } else {
+                      toast.error("Failed to update favorites");
                     }
                   } catch {
                     toast.error("Failed to update favorites");

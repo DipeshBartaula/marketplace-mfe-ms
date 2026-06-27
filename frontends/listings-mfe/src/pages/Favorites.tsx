@@ -129,9 +129,8 @@ export default function Favorites({ shellProps }: { shellProps?: ShellProps }) {
                           onClick={async (e) => {
                             e.stopPropagation();
                             await favoritesService.remove(listing.id);
-                            setFavorites((current) =>
-                              current.filter((l) => l.id !== listing.id),
-                            );
+                            const nextFavorites = await favoritesService.getAll();
+                            setFavorites(nextFavorites);
                           }}
                         >
                           Remove

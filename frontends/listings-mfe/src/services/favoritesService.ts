@@ -38,18 +38,14 @@ async getAll(): Promise<ListingPreview[]> {
     });
   },
 
-  async toggle(id: string): Promise<boolean> {
-    const items = await this.getAll();
-
-    const exists = items.some((item) => item.id === id);
-
-    if (exists) {
+  async toggle(id: string, isFavorite = false): Promise<boolean> {
+    if (isFavorite) {
       await this.remove(id);
-      return false;
+    } else {
+      await this.add(id);
     }
 
-    await this.add(id);
-    return true;
+    return this.isFavorite(id);
   },
 
   async isFavorite(id: string): Promise<boolean> {
