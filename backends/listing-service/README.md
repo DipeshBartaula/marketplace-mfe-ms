@@ -33,6 +33,8 @@ cp .env.example .env
 
 Ensure the `INTERNAL_JWT_SECRET` in your `.env` perfectly matches the secret configured in the BFF Gateway, otherwise all protected requests will fail with `Signature verification failed`.
 
+Additionally, to fetch seller details, this service needs a Personal Access Token (PAT) for Zitadel. Please refer to [ZITADEL-PAT.md](ZITADEL-PAT.md) for instructions on how to generate and configure `ZITADEL_MACHINE_TOKEN` and `ZITADEL_ISSUER_URL`.
+
 ### 2. Running with Docker Compose (Recommended)
 
 To run the entire backend stack together (Listing Service, Profile Service, BFF, Redis):

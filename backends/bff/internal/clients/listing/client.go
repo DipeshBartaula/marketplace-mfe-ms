@@ -28,16 +28,25 @@ type Image struct {
 	URL string `json:"url"`
 }
 
+type SellerDetails struct {
+	ID        string  `json:"id"`
+	Email     *string `json:"email,omitempty"`
+	FirstName *string `json:"first_name,omitempty"`
+	LastName  *string `json:"last_name,omitempty"`
+	Phone     *string `json:"phone,omitempty"`
+}
+
 type Listing struct {
-	ID            string    `json:"id"`
-	Title         string    `json:"title"`
-	Description   string    `json:"description,omitempty"`
-	Price         float64   `json:"price"`
-	Condition     string    `json:"condition"`
-	Seller        string    `json:"seller"`
-	CategoryID    int       `json:"category_id"`
-	MaterialID    int       `json:"material_id"`
-	Category      Category  `json:"category"`
+	ID            string         `json:"id"`
+	Title         string         `json:"title"`
+	Description   string         `json:"description,omitempty"`
+	Price         float64        `json:"price"`
+	Condition     string         `json:"condition"`
+	Seller        string         `json:"seller"`
+	SellerDetails *SellerDetails `json:"seller_details,omitempty"`
+	CategoryID    int            `json:"category_id"`
+	MaterialID    int            `json:"material_id"`
+	Category      Category       `json:"category"`
 	Material      Material  `json:"material"`
 	Images        []Image   `json:"images"`
 	Location      string    `json:"location"`
