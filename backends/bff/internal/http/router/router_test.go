@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,8 +21,6 @@ import (
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/oidcclient"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/session"
-	"example.com/microfrontends-and-microservices/backends/bff/internal/zitadelassets"
-	"example.com/microfrontends-and-microservices/backends/bff/internal/zitadeluser"
 )
 
 type fakeProfileClient struct {
@@ -48,6 +47,16 @@ func (f *fakeProfileClient) UpdateMe(_ context.Context, claims auth.Claims, _ pr
 	return f.updateMeResponse, nil
 }
 
+func (f *fakeProfileClient) GetAvatar(_ context.Context, claims auth.Claims) (profile.AvatarResponse, error) {
+	f.lastClaims = claims
+	return profile.AvatarResponse{}, errors.New("not implemented")
+}
+
+func (f *fakeProfileClient) UploadAvatar(_ context.Context, claims auth.Claims, _ string, _ io.Reader) (profile.Me, error) {
+	f.lastClaims = claims
+	return profile.Me{}, errors.New("not implemented")
+}
+
 func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
 	cfg := config.Config{
 		Version:                   "test",
@@ -65,8 +74,6 @@ func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
 		OIDCPostLogoutRedirectURL: "http://localhost:7000/",
 		OIDCScope:                 "openid profile email",
 		OIDCStateSigningSecret:    "oidc-state-secret",
-		ZitadelAPIBaseURL:         oidcServerURL,
-		ZitadelServiceUserPAT:     "test-pat",
 	}
 
 	store := session.NewMemoryStore()
@@ -95,8 +102,6 @@ func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
 		ProfileClient:  profileClient,
 		ListingClient:  &fakeListingClient{},
 		OIDCClient:     oidc,
-		ZitadelUser:    zitadeluser.New(cfg.ZitadelAPIBaseURL, cfg.ZitadelServiceUserPAT, http.DefaultClient),
-		ZitadelAssets:  zitadelassets.New(cfg.OIDCIssuerURL, http.DefaultClient),
 	}
 }
 
@@ -364,7 +369,14 @@ func TestGetMeWithValidSession(t *testing.T) {
 	oidcServer := newFakeOIDCServer(t)
 	defer oidcServer.Close()
 
-	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{ID: "user-123", Email: "user@example.com", DisplayName: "Sahaj"}}
+	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{
+		ID:          "user-123",
+		Email:       "user@example.com",
+		DisplayName: "Sahaj",
+		FirstName:   "Sahaj",
+		LastName:    "Antony",
+		Nickname:    "sahaj",
+	}}
 	deps := baseDeps(fakeClient, oidcServer.URL)
 	router := NewRouter(deps)
 	sess := createTestSession(t, deps.SessionManager)

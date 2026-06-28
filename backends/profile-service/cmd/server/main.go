@@ -16,6 +16,8 @@ import (
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/oidc"
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/profile"
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/token"
+	"example.com/microfrontends-and-microservices/backends/profile-service/internal/zitadelassets"
+	"example.com/microfrontends-and-microservices/backends/profile-service/internal/zitadeluser"
 )
 
 func main() {
@@ -41,12 +43,25 @@ func main() {
 		os.Exit(1)
 	}
 
-	store := profile.NewMemoryStore()
+	httpClient := &http.Client{Timeout: 10 * time.Second}
+	userClient := zitadeluser.New(cfg.ZitadelAPIBaseURL, cfg.ZitadelServiceUserPAT, httpClient)
+	userInfoClient := oidc.NewUserInfoClient(cfg.OIDCIssuerURL, httpClient)
+	assetsClient := zitadelassets.New(cfg.OIDCIssuerURL, httpClient)
+
+	var store profile.Store
+	if userClient.Enabled() || userInfoClient.Enabled() {
+		store = profile.NewZitadelStore(userClient, userInfoClient, assetsClient.Enabled())
+	} else {
+		logger.Warn("Zitadel not configured; using in-memory profile store")
+		store = profile.NewMemoryStore()
+	}
+
 	router := httpserver.NewRouter(httpserver.Dependencies{
 		Config:        cfg,
 		Logger:        logger,
 		TokenVerifier: verifier,
 		ProfileStore:  store,
+		ZitadelAssets: assetsClient,
 	})
 
 	srv := &http.Server{

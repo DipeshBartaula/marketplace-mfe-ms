@@ -115,7 +115,6 @@ func buildUpdatePayload(req UpdateProfileRequest) map[string]any {
 	if len(human) > 0 {
 		payload["human"] = human
 	} else if payload["username"] != nil {
-		// ZITADEL requires the human branch when changing username on PATCH /v2/users/{id}.
 		payload["human"] = map[string]any{}
 	}
 

@@ -54,6 +54,13 @@ func classifyError(err error) apiError {
 
 	var pErr *profile.APIError
 	if errors.As(err, &pErr) {
+		if pErr.Code != "" {
+			return apiError{
+				StatusCode: pErr.StatusCode,
+				Code:       pErr.Code,
+				Message:    pErr.Message,
+			}
+		}
 		switch {
 		case pErr.StatusCode >= 400 && pErr.StatusCode < 500:
 			return apiError{

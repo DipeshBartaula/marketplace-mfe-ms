@@ -13,10 +13,10 @@ Related docs:
 | Feature | Required config |
 |---------|-----------------|
 | Login, view profile | OIDC vars only (`OIDC_*`) — see [`ZITADEL-LOGIN.md`](ZITADEL-LOGIN.md) |
-| **Save / edit profile** | `ZITADEL_SERVICE_USER_PAT` in `backends/bff/.env` |
-| **Profile photo upload** | `OIDC_SCOPE` must include `urn:zitadel:iam:org:project:id:zitadel:aud` (see below) |
+| **Save / edit profile** | `ZITADEL_SERVICE_USER_PAT` in `backends/profile-service/.env` |
+| **Profile photo upload** | `OIDC_SCOPE` in BFF must include `urn:zitadel:iam:org:project:id:zitadel:aud`; profile-service handles upload via Zitadel Assets API |
 
-When a user clicks **Save** on `/account`, the BFF calls ZITADEL User Service v2:
+When a user clicks **Save** on `/account`, the BFF forwards the request to **profile-service**, which calls Zitadel User Service v2:
 
 ```http
 PATCH /v2/users/{userId}
@@ -91,18 +91,19 @@ The service user needs permission to update human user profiles (`user.write`).
 
 Store the PAT in a password manager. Do not paste it into Slack, email, or git.
 
-### 4) Add to local BFF env
+### 4) Add to local profile-service env
 
 Copy the example env if you have not already:
 
 ```bash
-cp backends/bff/.env.example backends/bff/.env
+cp backends/profile-service/.env.example backends/profile-service/.env
 ```
 
-Add or update these lines in `backends/bff/.env`:
+Add or update these lines in `backends/profile-service/.env`:
 
 ```env
-# Profile updates via Zitadel User Service v2
+# Profile reads (userinfo) and writes (User Service v2)
+OIDC_ISSUER_URL=https://<your-zitadel-domain>
 ZITADEL_API_BASE_URL=https://<your-zitadel-domain>
 ZITADEL_SERVICE_USER_PAT=<your-personal-pat>
 ```
@@ -110,19 +111,19 @@ ZITADEL_SERVICE_USER_PAT=<your-personal-pat>
 Notes:
 
 - `ZITADEL_API_BASE_URL` must match `OIDC_ISSUER_URL` (same tenant domain, no path suffix).
-- If `ZITADEL_API_BASE_URL` is omitted, the BFF defaults to `OIDC_ISSUER_URL`.
+- If `ZITADEL_API_BASE_URL` is omitted, profile-service defaults to `OIDC_ISSUER_URL`.
 
-### 5) Restart the BFF
+### 5) Restart profile-service (and BFF if running)
 
 **Docker:**
 
 ```bash
-docker compose -f backends/docker-compose.yml up -d --build bff
+docker compose -f backends/docker-compose.yml up -d --build profile-service bff
 ```
 
 **Local Go process:**
 
-Stop and restart the BFF so it reloads `.env`.
+Stop and restart profile-service so it reloads `.env`.
 
 ### 6) Verify
 
@@ -153,8 +154,8 @@ curl -X PATCH "https://<your-zitadel-domain>/v2/users/<user-id>" \
 - [ ] Create personal service user `bff-profile-dev-<name>`
 - [ ] Assign **`ORG_USER_MANAGER`** to that service user
 - [ ] Generate personal PAT and store it securely
-- [ ] Add `ZITADEL_SERVICE_USER_PAT` to local `backends/bff/.env`
-- [ ] Restart BFF
+- [ ] Add `ZITADEL_SERVICE_USER_PAT` to local `backends/profile-service/.env`
+- [ ] Restart profile-service
 - [ ] Test Save on `/account`
 
 Developers who only work on listings, chat, or other features can skip the PAT setup unless they need to test profile editing.
@@ -173,20 +174,20 @@ Developers who only work on listings, chat, or other features can skip the PAT s
 
 | Error / symptom | Likely cause | Fix |
 |-----------------|--------------|-----|
-| `profile updates require ZITADEL_SERVICE_USER_PAT` | PAT not set in `.env` | Add PAT and restart BFF |
+| `profile updates require ZITADEL_SERVICE_USER_PAT` | PAT not set in profile-service `.env` | Add PAT to `backends/profile-service/.env` and restart profile-service |
 | `zitadel_update_failed` + `403` | Service user lacks role | Grant `ORG_USER_MANAGER` |
 | `zitadel_update_failed` + `401` | Invalid or expired PAT | Generate a new PAT |
 | `zitadel_update_failed` + `409` | Username already taken | Choose a different username |
 | Save works but page shows old data | Stale session | Log out and log back in |
-| BFF still uses old config | Container not rebuilt | `docker compose ... up -d --build bff` |
+| Service still uses old config | Container not rebuilt | `docker compose ... up -d --build profile-service bff` |
 
-Check BFF logs:
+Check profile-service logs:
 
 ```bash
-docker compose -f backends/docker-compose.yml logs bff --tail 30
+docker compose -f backends/docker-compose.yml logs profile-service --tail 30
 ```
 
-Look for `failed to update zitadel user profile` — the log includes the ZITADEL error body.
+Look for `failed to update zitadel user` — the log includes the ZITADEL error body.
 
 ---
 
