@@ -8,13 +8,22 @@ from typing import List
 from fastapi import UploadFile
 
 from app.utils.file_utils import save_upload_files
+from app.clients.zitadel import ZitadelClient
 
 class ListingService:
     def __init__(self):
         self.repository = ListingRepository()
+        self.zitadel_client = ZitadelClient()
 
     def get_listing(self, db: Session, listing_id: str):
-        return self.repository.get_listing(db, listing_id)
+        db_listing = self.repository.get_listing(db, listing_id)
+        if db_listing and db_listing.seller:
+            seller_details = self.zitadel_client.get_user_by_id(db_listing.seller)
+            if seller_details:
+                # Attach to the SQLAlchemy model instance directly 
+                # (since Config.from_attributes=True is used in Pydantic, it will read it)
+                setattr(db_listing, 'seller_details', seller_details)
+        return db_listing
 
     def get_listings(self, db: Session, skip: int = 0, limit: int = 100):
         return self.repository.get_listings(db, skip, limit)

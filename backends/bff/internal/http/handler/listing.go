@@ -25,25 +25,34 @@ type ListingPreviewDTO struct {
 	DeletedAt     *string `json:"deleted_at,omitempty"`
 }
 
+type SellerDetailsDTO struct {
+	ID        string  `json:"id"`
+	Email     *string `json:"email,omitempty"`
+	FirstName *string `json:"first_name,omitempty"`
+	LastName  *string `json:"last_name,omitempty"`
+	Phone     *string `json:"phone,omitempty"`
+}
+
 type ListingDTO struct {
-	ID            string   `json:"id"`
-	CategoryID    int      `json:"categoryId"`
-	Category      string   `json:"category"`
-	MaterialID    int      `json:"materialId"`
-	Material      string   `json:"material"`
-	Title         string   `json:"title"`
-	Price         float64  `json:"price"`
-	Condition     string   `json:"condition"`
-	Description   string   `json:"description,omitempty"`
-	Location      string   `json:"location"`
-	ListedDate    string   `json:"listedDate"`
-	Images        []string `json:"images"`
-	Seller        string   `json:"seller"`
-	Badge         *string  `json:"badge,omitempty"`
-	BadgePosition *string  `json:"badgePosition,omitempty"`
-	Colour        *string  `json:"colour,omitempty"`
-	UpdatedAt     *string  `json:"updated_at,omitempty"`
-	DeletedAt     *string  `json:"deleted_at,omitempty"`
+	ID            string            `json:"id"`
+	CategoryID    int               `json:"categoryId"`
+	Category      string            `json:"category"`
+	MaterialID    int               `json:"materialId"`
+	Material      string            `json:"material"`
+	Title         string            `json:"title"`
+	Price         float64           `json:"price"`
+	Condition     string            `json:"condition"`
+	Description   string            `json:"description,omitempty"`
+	Location      string            `json:"location"`
+	ListedDate    string            `json:"listedDate"`
+	Images        []string          `json:"images"`
+	Seller        string            `json:"seller"`
+	SellerDetails *SellerDetailsDTO `json:"seller_details,omitempty"`
+	Badge         *string           `json:"badge,omitempty"`
+	BadgePosition *string           `json:"badgePosition,omitempty"`
+	Colour        *string           `json:"colour,omitempty"`
+	UpdatedAt     *string           `json:"updated_at,omitempty"`
+	DeletedAt     *string           `json:"deleted_at,omitempty"`
 }
 
 type ListingHandler struct {
@@ -60,6 +69,17 @@ func mapToListingDTO(lst listing.Listing) ListingDTO {
 		images = append(images, img.URL)
 	}
 
+	var sellerDetails *SellerDetailsDTO
+	if lst.SellerDetails != nil {
+		sellerDetails = &SellerDetailsDTO{
+			ID:        lst.SellerDetails.ID,
+			Email:     lst.SellerDetails.Email,
+			FirstName: lst.SellerDetails.FirstName,
+			LastName:  lst.SellerDetails.LastName,
+			Phone:     lst.SellerDetails.Phone,
+		}
+	}
+
 	return ListingDTO{
 		ID:            lst.ID,
 		CategoryID:    lst.CategoryID,
@@ -74,6 +94,7 @@ func mapToListingDTO(lst listing.Listing) ListingDTO {
 		ListedDate:    lst.ListedDate,
 		Images:        images,
 		Seller:        lst.Seller,
+		SellerDetails: sellerDetails,
 		Badge:         lst.Badge,
 		BadgePosition: lst.BadgePosition,
 		Colour:        lst.Colour,
@@ -125,6 +146,33 @@ func (h *ListingHandler) GetListings(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, previews)
+}
+
+func (h *ListingHandler) GetSellerListings(c *gin.Context) {
+	sellerID := c.Param("id")
+	if sellerID == "" {
+		c.Error(httpcore.NewAPIError(http.StatusBadRequest, "missing_id", "seller id is required"))
+		return
+	}
+
+	skipStr := c.DefaultQuery("skip", "0")
+	limitStr := c.DefaultQuery("limit", "100")
+
+	skip, _ := strconv.Atoi(skipStr)
+	limit, _ := strconv.Atoi(limitStr)
+
+	listings, err := h.listingClient.GetListingsBySeller(c.Request.Context(), sellerID, skip, limit)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+
+	sellerListings := make([]ListingDTO, 0, len(listings))
+	for _, l := range listings {
+		sellerListings = append(sellerListings, mapToListingDTO(l))
+	}
+
+	c.JSON(http.StatusOK, sellerListings)
 }
 
 func (h *ListingHandler) GetMyListings(c *gin.Context) {
