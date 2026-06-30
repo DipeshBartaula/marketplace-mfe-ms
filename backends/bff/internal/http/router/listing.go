@@ -16,6 +16,7 @@ func registerListingRoutes(router *gin.Engine, sessionManager *session.Manager, 
 	
 	// Public routes
 	listings.GET("/", listingHandler.GetListings)
+	listings.GET("/seller/:id", listingHandler.GetSellerListings)
 	listings.GET("/categories", listingHandler.GetCategories)
 	listings.GET("/materials", listingHandler.GetMaterials)
 	listings.GET("/:id", listingHandler.GetListing)
