@@ -12,21 +12,34 @@ type BroadcastMessage struct {
 	Message        db.Message `json:"message"`
 }
 
+type UserEventBroadcast struct {
+	UserID string
+	Event  any
+}
+
 type Hub struct {
-	rooms      map[string]map[*Client]bool
-	broadcast  chan BroadcastMessage
-	register   chan *Client
-	unregister chan *Client
-	done       chan struct{}
+	rooms            map[string]map[*Client]bool
+	userStreams      map[string]map[*StreamClient]bool
+	broadcast        chan BroadcastMessage
+	register         chan *Client
+	unregister       chan *Client
+	registerStream   chan *StreamClient
+	unregisterStream chan *StreamClient
+	userBroadcast    chan UserEventBroadcast
+	done             chan struct{}
 }
 
 func NewHub() *Hub {
 	return &Hub{
-		rooms:      make(map[string]map[*Client]bool),
-		broadcast:  make(chan BroadcastMessage),
-		register:   make(chan *Client),
-		unregister: make(chan *Client),
-		done:       make(chan struct{}),
+		rooms:            make(map[string]map[*Client]bool),
+		userStreams:      make(map[string]map[*StreamClient]bool),
+		broadcast:        make(chan BroadcastMessage),
+		register:         make(chan *Client),
+		unregister:       make(chan *Client),
+		registerStream:   make(chan *StreamClient),
+		unregisterStream: make(chan *StreamClient),
+		userBroadcast:    make(chan UserEventBroadcast),
+		done:             make(chan struct{}),
 	}
 }
 
@@ -44,17 +57,15 @@ func (h *Hub) Run() {
 			h.rooms[room][client] = true
 			client.logger.Info("client successfully registered in room", "userID", client.userID, "roomID", room, "activeInRoom", len(h.rooms[room]))
 		case client := <-h.unregister:
-			room := client.conversationID
-			if clients, ok := h.rooms[room]; ok {
-				if _, exists := clients[client]; exists {
-					delete(clients, client)
-					close(client.send)
-					client.logger.Info("client unregistered from room", "userID", client.userID, "roomID", room)
-					if len(clients) == 0 {
-						delete(h.rooms, room)
-					}
-				}
+			h.removeRoomClientInline(client)
+		case client := <-h.registerStream:
+			if h.userStreams[client.userID] == nil {
+				h.userStreams[client.userID] = make(map[*StreamClient]bool)
 			}
+			h.userStreams[client.userID][client] = true
+			client.logger.Info("user stream registered", "userID", client.userID, "activeStreams", len(h.userStreams[client.userID]))
+		case client := <-h.unregisterStream:
+			h.removeStreamClientInline(client)
 		case msg := <-h.broadcast:
 			payload, err := json.Marshal(msg.Message)
 			if err != nil {
@@ -67,7 +78,22 @@ func (h *Hub) Run() {
 					select {
 					case client.send <- payload:
 					default:
-						h.removeClientInline(client)
+						h.removeRoomClientInline(client)
+					}
+				}
+			}
+		case event := <-h.userBroadcast:
+			payload, err := json.Marshal(event.Event)
+			if err != nil {
+				slog.Error("failed to marshal user stream event", "error", err)
+				continue
+			}
+			if clients, ok := h.userStreams[event.UserID]; ok {
+				for client := range clients {
+					select {
+					case client.send <- payload:
+					default:
+						h.removeStreamClientInline(client)
 					}
 				}
 			}
@@ -76,30 +102,78 @@ func (h *Hub) Run() {
 }
 
 func (h *Hub) Register(client *Client) {
-	h.register <- client
+	select {
+	case h.register <- client:
+	case <-h.done:
+	}
 }
 
 func (h *Hub) Unregister(client *Client) {
-	h.unregister <- client
+	select {
+	case h.unregister <- client:
+	case <-h.done:
+		h.removeRoomClientInline(client)
+	}
+}
+
+func (h *Hub) RegisterStream(client *StreamClient) {
+	select {
+	case h.registerStream <- client:
+	case <-h.done:
+	}
+}
+
+func (h *Hub) UnregisterStream(client *StreamClient) {
+	select {
+	case h.unregisterStream <- client:
+	case <-h.done:
+		h.removeStreamClientInline(client)
+	}
 }
 
 func (h *Hub) Broadcast(msg BroadcastMessage) {
-	h.broadcast <- msg
+	select {
+	case h.broadcast <- msg:
+	case <-h.done:
+	}
+}
+
+func (h *Hub) SendUserEvent(userID string, event any) {
+	select {
+	case h.userBroadcast <- UserEventBroadcast{
+		UserID: userID,
+		Event:  event,
+	}:
+	case <-h.done:
+	}
 }
 
 func (h *Hub) Shutdown() {
 	close(h.done)
 }
 
-func (h *Hub) removeClientInline(client *Client) {
+func (h *Hub) removeRoomClientInline(client *Client) {
 	room := client.conversationID
 	if clients, ok := h.rooms[room]; ok {
 		if _, exists := clients[client]; exists {
 			delete(clients, client)
 			close(client.send)
-			_ = client.conn.Close()
+			client.logger.Info("client unregistered from room", "userID", client.userID, "roomID", room)
 			if len(clients) == 0 {
 				delete(h.rooms, room)
+			}
+		}
+	}
+}
+
+func (h *Hub) removeStreamClientInline(client *StreamClient) {
+	if clients, ok := h.userStreams[client.userID]; ok {
+		if _, exists := clients[client]; exists {
+			delete(clients, client)
+			close(client.send)
+			client.logger.Info("user stream unregistered", "userID", client.userID)
+			if len(clients) == 0 {
+				delete(h.userStreams, client.userID)
 			}
 		}
 	}
@@ -113,5 +187,12 @@ func (h *Hub) closeAll() {
 		}
 		delete(h.rooms, room)
 	}
-	slog.Info("hub shutdown complete: closed all rooms and clients")
+	for userID, clients := range h.userStreams {
+		for client := range clients {
+			close(client.send)
+			_ = client.conn.Close()
+		}
+		delete(h.userStreams, userID)
+	}
+	slog.Info("hub shutdown complete: closed all rooms and streams")
 }

@@ -1,15 +1,24 @@
 import { registerMicroApps, start } from 'qiankun'
 import { watch } from 'vue'
 import { fetchAvatarBlobUrl } from './auth/bff'
+import { useChatWidgetHost } from './composables/useChatWidgetHost'
 import { useAuth } from './composables/useAuth'
 
 let qiankunRegistered = false
 let qiankunStarted = false
 const shellAuth = useAuth()
+const chatWidgetHost = useChatWidgetHost()
 const authListeners = new Set<() => void>()
+const chatListeners = new Set<() => void>()
 
 function notifyAuthListeners() {
   authListeners.forEach((listener) => {
+    listener()
+  })
+}
+
+function notifyChatListeners() {
+  chatListeners.forEach((listener) => {
     listener()
   })
 }
@@ -19,6 +28,7 @@ function getAuthSnapshot() {
   return {
     isAuthenticated: shellAuth.state.isAuthenticated,
     isLoading: shellAuth.state.isLoading,
+    userId: user?.userId ?? '',
     displayName: shellAuth.displayName.value,
     email: shellAuth.email.value,
     username: user?.username ?? '',
@@ -30,6 +40,10 @@ function getAuthSnapshot() {
     avatarUrl: user?.avatarUrl ?? '',
     avatarPreviewUrl: shellAuth.avatarPreviewUrl.value ?? '',
   }
+}
+
+function getChatHostSnapshot() {
+  return chatWidgetHost.getSnapshot()
 }
 
 function registerApps() {
@@ -52,6 +66,16 @@ function registerApps() {
     notifyAuthListeners,
   )
 
+  watch(
+    () => [
+      chatWidgetHost.state.isOpen,
+      chatWidgetHost.state.pendingListingId,
+      chatWidgetHost.state.activeConversationId,
+      chatWidgetHost.state.unreadCount,
+    ],
+    notifyChatListeners,
+  )
+
   registerMicroApps([
     {
       name: 'listings-mfe',
@@ -67,6 +91,9 @@ function registerApps() {
           return () => {
             authListeners.delete(listener)
           }
+        },
+        openChatWidget: (options?: { listingId?: string; conversationId?: string | null }) => {
+          chatWidgetHost.openChatWidget(options)
         },
       },
     },
@@ -99,6 +126,44 @@ function registerApps() {
         },
       },
     },
+    {
+      name: 'messages-mfe',
+      entry: 'http://localhost:7005',
+      container: '#messages-mfe-viewport',
+      activeRule: () => true,
+      props: {
+        getAuthSnapshot,
+        login: () => shellAuth.login(),
+        subscribeToAuthChanges: (listener: () => void) => {
+          authListeners.add(listener)
+          return () => {
+            authListeners.delete(listener)
+          }
+        },
+        getChatHostSnapshot,
+        subscribeToChatHostChanges: (listener: () => void) => {
+          chatListeners.add(listener)
+          return () => {
+            chatListeners.delete(listener)
+          }
+        },
+        closeChatWidget: () => {
+          chatWidgetHost.closeChatWidget()
+        },
+        clearPendingListingId: () => {
+          chatWidgetHost.clearPendingListingId()
+        },
+        setActiveConversationId: (conversationId: string | null) => {
+          chatWidgetHost.setActiveConversationId(conversationId)
+        },
+        setUnreadCount: (unreadCount: number) => {
+          chatWidgetHost.setUnreadCount(unreadCount)
+        },
+        navigateToListing: (listingId: string) => {
+          window.location.assign(`/listings/listing/${listingId}`)
+        },
+      },
+    },
   ])
 }
 
@@ -114,6 +179,7 @@ export function ensureQiankunStarted() {
     start({
       prefetch: false,
       sandbox: true,
+      singular: false,
     })
     qiankunStarted = true
   }

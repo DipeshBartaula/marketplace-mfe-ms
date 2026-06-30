@@ -28,7 +28,7 @@ func LoadFromEnv() (Config, error) {
 		AuthMode:          getOrDefault("AUTH_MODE", "internal"),
 		OIDCIssuerURL:     getOrDefault("OIDC_ISSUER_URL", "https://mfe-dsecce.eu1.zitadel.cloud/"),
 		OIDCAudience:      getOrDefault("OIDC_AUDIENCE", ""),
-		InternalJWTSecret: getOrDefault("INTERNAL_JWT_SECRET", "TtPAdmZEejYFgmsv3TNvrUcNVHZ8d-sRkPwqHwZkE7cirGlczoTgKyBDigATW9jn"),
+		InternalJWTSecret: strings.TrimSpace(os.Getenv("INTERNAL_JWT_SECRET")),
 		AllowAllOrigins:   parseBool("WS_ALLOW_ALL_ORIGINS", true),
 		AllowedOrigins:    parseCSV(getOrDefault("ALLOWED_ORIGINS", defaultAllowedOrigins)),
 		Version:           getOrDefault("APP_VERSION", "dev"),
@@ -43,6 +43,15 @@ func LoadFromEnv() (Config, error) {
 func (c Config) Validate() error {
 	if strings.TrimSpace(c.Port) == "" {
 		return fmt.Errorf("missing required environment variable: PORT")
+	}
+	switch strings.TrimSpace(c.AuthMode) {
+	case "internal":
+		if strings.TrimSpace(c.InternalJWTSecret) == "" {
+			return fmt.Errorf("missing required environment variable: INTERNAL_JWT_SECRET")
+		}
+	case "oidc":
+	default:
+		return fmt.Errorf("invalid AUTH_MODE: %s", c.AuthMode)
 	}
 	return nil
 }

@@ -31,6 +31,7 @@ export default function ListingDetails({
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const [isSaved, setIsSaved] = useState(false);
+  const isSold = Boolean(listing?.deletedAt);
 
   const isLoggedIn = shellProps?.getAuthSnapshot?.().isAuthenticated ?? false;
 
@@ -209,6 +210,11 @@ export default function ListingDetails({
             </p>
 
             <div className="space-y-4 mb-10 text-sm">
+              {isSold && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+                  Item is sold.
+                </div>
+              )}
               <div className="flex justify-between items-center py-2 border-b border-border/50">
                 <span className="text-muted-foreground">Location</span>
                 <span className="font-medium text-foreground">
@@ -225,17 +231,31 @@ export default function ListingDetails({
 
             <div className="space-y-4 mb-10">
               <Button
+                type="button"
                 size="lg"
-                className="w-full text-base h-12 bg-[#8C2323] hover:bg-[#701c1c] text-white border-transparent"
+                className="w-full text-base h-12 bg-[#8C2323] hover:bg-[#701c1c] text-white border-transparent disabled:bg-muted disabled:text-muted-foreground"
+                disabled={isSold}
+                onClick={() => {
+                  if (!listing) return;
+                  if (isSold) return;
+                  if (!isLoggedIn) {
+                    shellProps?.login?.();
+                    return;
+                  }
+                  shellProps?.openChatWidget?.({ listingId: listing.id });
+                }}
               >
                 <MessageSquare className="w-5 h-5 mr-2" /> Message Seller
               </Button>
               <Button
+                type="button"
                 variant={isSaved ? "destructive" : "outline"}
                 size="lg"
                 className="w-full text-base h-12 text-primary hover:text-primary hover:bg-primary/5 border-primary/20"
+                disabled={isSold}
                 onClick={async () => {
                   if (!listing) return;
+                  if (isSold) return;
 
                   if (!isLoggedIn) {
                     shellProps?.login?.();
@@ -269,7 +289,11 @@ export default function ListingDetails({
                 <Heart
                   className={`w-5 h-5 mr-2 ${isSaved ? "fill-current" : ""}`}
                 />
-                {isSaved ? "Remove from favorites" : "Add to favorites"}
+                {isSold
+                  ? "Item sold"
+                  : isSaved
+                    ? "Remove from favorites"
+                    : "Add to favorites"}
               </Button>
             </div>
 

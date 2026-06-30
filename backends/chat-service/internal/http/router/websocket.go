@@ -15,5 +15,13 @@ func registerWebsocketRoutes(mux *http.ServeMux, deps Dependencies) {
 		deps.Config.AllowAllOrigins,
 		deps.Config.AllowedOrigins,
 	)
+	stream := handler.NewStreamHandler(
+		deps.Hub,
+		deps.Verifier,
+		deps.Logger,
+		deps.Config.AllowAllOrigins,
+		deps.Config.AllowedOrigins,
+	)
 	mux.HandleFunc("GET /api/ws", ws.ServeWS)
+	mux.HandleFunc("GET /api/stream", stream.ServeStream)
 }

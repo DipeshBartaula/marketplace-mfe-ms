@@ -51,6 +51,7 @@ const normalizeListing = (item: ListingApiResponse): Listing => ({
   listedDate: item.listedDate,
   images: getImageUrls(item),
   seller: normalizeSeller(item.seller),
+  deletedAt: item.deleted_at ?? null,
 });
 
 const extractErrorMessage = async (response: Response): Promise<string> => {
