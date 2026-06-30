@@ -1,10 +1,3 @@
-export interface Seller {
-  name: string
-  avatar: string
-  rating: number
-  reviewsCount: number
-}
-
 export interface TaxonomyOption {
   id: number
   name: string
@@ -41,16 +34,15 @@ export interface Listing {
   location: string
   listedDate: string
   images: string[]
-  seller: Seller
+  sellerId: string               
+  seller: Seller  
 }
 
 export interface ListingApiResponse {
   id: string
-  categoryId?: number
   category_id?: number
-  category: string | TaxonomyOption
-  materialId?: number
   material_id?: number
+  category: string | TaxonomyOption
   material: string | TaxonomyOption
   title: string
   price: number | string
@@ -59,7 +51,8 @@ export interface ListingApiResponse {
   location: string
   listedDate: string
   images: Array<string | ListingImageAsset>
-  seller: string | Partial<Seller>
+  seller: string                  
+  seller_details: Seller
   badge?: string | null
   badgePosition?: BadgePosition | null
   deleted_at?: string | null
@@ -75,3 +68,22 @@ export interface ListingPreviewApiResponse {
   badge?: string | null
   badgePosition?: BadgePosition | null
 }
+
+export interface Seller {
+  id: string
+  first_name: string
+  last_name: string
+  email: string
+  phone: string
+
+  avatar?: string
+  rating?: number
+  reviewsCount?: number
+  followers?: number
+  since?: string
+  location?: string
+}
+
+
+
+

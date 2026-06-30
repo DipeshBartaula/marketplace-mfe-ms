@@ -120,9 +120,9 @@ export default function ListingDetails({
     );
   };
 
-  function handleViewShop(e: React.MouseEvent, id: string) {
+  function handleViewShop(e: React.MouseEvent, sellerId: string) {
     e.stopPropagation();
-    navigate(`/seller/${id}`);
+    navigate(`/seller/${listing?.sellerId}`);
   }
 
   const thumbnails = listing.images.slice(1);
@@ -277,34 +277,28 @@ export default function ListingDetails({
             <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-full overflow-hidden border border-border">
-                  {listing.seller.avatar ? (
-                    <img
-                      src={listing.seller.avatar}
-                      alt={listing.seller.name}
-                      className="h-10 w-10 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-lg font-semibold">
-                      {listing.seller.name.charAt(0).toUpperCase()}
-                    </div>
-                  )}
+                  <div className="h-12 w-12 rounded-full flex items-center justify-center text-lg font-semibold">
+                    {listing.seller.first_name.charAt(0).toUpperCase()}
+                  </div>
                 </div>
+
                 <div>
                   <h3 className="font-medium text-foreground">
-                    {listing.seller.name}
+                    {listing.seller.first_name}{" "}
+                    {listing.seller.last_name}
                   </h3>
+
                   <div className="flex items-center text-sm text-muted-foreground mt-0.5">
                     <Star className="w-4 h-4 text-primary fill-primary mr-1" />
-                    <span>{listing.seller.rating}</span>
-                    <span className="ml-1">
-                      ({listing.seller.reviewsCount} reviews)
-                    </span>
+                    <span>4.8</span>
+                    <span className="ml-1">(42 reviews)</span>
                   </div>
                 </div>
               </div>
+
               <button
                 className="text-primary text-sm font-medium hover:underline cursor-pointer"
-                onClick={(e) => handleViewShop(e, listing.seller.name)}
+                onClick={(e) => handleViewShop(e, listing.seller.id)}
               >
                 View Shop
               </button>

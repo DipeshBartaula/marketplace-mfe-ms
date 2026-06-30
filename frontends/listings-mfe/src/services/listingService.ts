@@ -39,9 +39,9 @@ const getCookieValue = (name: string): string => {
 
 const normalizeListing = (item: ListingApiResponse): Listing => ({
   id: item.id,
-  categoryId: Number(item.categoryId ?? item.category_id ?? 0),
+  categoryId: Number(item.category_id ?? item.category_id ?? 0),
   category: getName(item.category),
-  materialId: Number(item.materialId ?? item.material_id ?? 0),
+  materialId: Number(item.material_id ?? item.material_id ?? 0),
   material: getName(item.material),
   title: item.title,
   price: Number(item.price),
@@ -50,7 +50,16 @@ const normalizeListing = (item: ListingApiResponse): Listing => ({
   location: item.location,
   listedDate: item.listedDate,
   images: getImageUrls(item),
-  seller: normalizeSeller(item.seller),
+  sellerId: item.seller,
+  seller: {
+    ...item.seller_details,
+    avatar: "/images/avatar.png",
+    rating: 4.8,
+    reviewsCount: 42,
+    followers: 120,
+    since: "2024",
+    location: item.location,
+  },
 });
 
 const extractErrorMessage = async (response: Response): Promise<string> => {
@@ -212,17 +221,17 @@ export const listingService = {
     return normalizeListing(data);
   },
 
-async getMyListings(): Promise<
+  async getMyListings(): Promise<
     (Listing & { status: "available" | "sold" })[]
-> {
-  const data = await requestJson<ListingApiResponse[]>(
-    `${API_BASE_URL}/me?skip=0&limit=100`,
-  );
+  > {
+    const data = await requestJson<ListingApiResponse[]>(
+      `${API_BASE_URL}/me?skip=0&limit=100`,
+    );
     return data.map((item) => ({
       ...normalizeListing(item),
       status: item.deleted_at ? "sold" : "available",
     }));
-},
+  },
 
   async deleteListing(id: string): Promise<Listing> {
     const data = await fetchMutation<ListingApiResponse>(

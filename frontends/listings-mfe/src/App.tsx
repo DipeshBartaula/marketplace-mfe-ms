@@ -6,6 +6,7 @@ import MyListings from "./pages/MyListings";
 import type { ShellProps } from "./lib/shellAuth";
 import Favorites from "./pages/Favorites";
 import { Toaster } from "./components/ui/sonner";
+import SellerProfile from "./pages/SellerProfile";
 
 interface AppProps {
   shellProps?: ShellProps;
@@ -36,6 +37,8 @@ function App({ shellProps }: AppProps) {
         />
 
         <Route path="/listing/:id" element={<ListingDetails shellProps={shellProps} />} />
+
+        <Route path="/seller/:sellerId" element={<SellerProfile shellProps={shellProps} />} />
       </Routes>
 
       <Toaster theme="light" />
