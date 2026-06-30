@@ -186,7 +186,23 @@ async function loginWithShell() {
   await bridge.login()
 }
 
+const MAX_AVATAR_BYTES = 500 * 1024
+
+function avatarTooLargeMessage() {
+  return 'Profile photo must be 500 KB or smaller.'
+}
+
 function setPendingAvatar(file: File | null) {
+  if (file && file.size > MAX_AVATAR_BYTES) {
+    pendingAvatarFile = null
+    revokeAvatarPreview()
+    avatarPreviewUrl.value = null
+    loadedAvatarSource = ''
+    void loadAvatarPreview(state.avatarUrl)
+    state.error = avatarTooLargeMessage()
+    return
+  }
+
   pendingAvatarFile = file
   revokeAvatarPreview()
   if (file) {

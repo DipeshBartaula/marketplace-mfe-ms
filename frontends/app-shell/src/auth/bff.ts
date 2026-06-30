@@ -23,6 +23,31 @@ export type UpdateAccountRequest = {
   language: string
 }
 
+/** ZITADEL Assets API limit for user avatar uploads (500 KiB). */
+export const MAX_AVATAR_BYTES = 500 * 1024
+
+export function avatarTooLargeMessage(): string {
+  return 'Profile photo must be 500 KB or smaller.'
+}
+
+export function isAvatarTooLarge(file: File): boolean {
+  return file.size > MAX_AVATAR_BYTES
+}
+
+function parseApiErrorMessage(raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) return trimmed
+  try {
+    const body = JSON.parse(trimmed) as { message?: string }
+    if (body.message && body.message.trim().length > 0) {
+      return body.message.trim()
+    }
+  } catch {
+    // Response was plain text, not JSON.
+  }
+  return trimmed
+}
+
 type LogoutResponse = {
   status: string
   logoutUrl?: string
@@ -81,6 +106,10 @@ export async function patchMe(payload: UpdateAccountRequest, csrfToken: string):
 }
 
 export async function uploadAvatar(file: File, csrfToken: string): Promise<AuthMeResponse> {
+  if (isAvatarTooLarge(file)) {
+    throw new Error(avatarTooLargeMessage())
+  }
+
   const form = new FormData()
   form.append('file', file)
 
@@ -94,7 +123,7 @@ export async function uploadAvatar(file: File, csrfToken: string): Promise<AuthM
   })
 
   if (!response.ok) {
-    const message = await response.text()
+    const message = parseApiErrorMessage(await response.text())
     throw new Error(message || `Failed to upload profile photo: ${response.status}`)
   }
 

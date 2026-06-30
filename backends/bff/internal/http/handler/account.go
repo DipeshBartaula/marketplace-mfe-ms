@@ -15,6 +15,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// maxAvatarBytes matches ZITADEL's user avatar upload limit (500 KiB).
+const maxAvatarBytes int64 = 500 * 1024
+
 type AccountHandler struct {
 	profileClient  profile.Client
 	oidcClient     *oidcclient.Client
@@ -190,6 +193,10 @@ func (h *AccountHandler) PutAvatar(c *gin.Context) {
 	filename := strings.TrimSpace(fileHeader.Filename)
 	if filename == "" {
 		filename = "avatar"
+	}
+	if fileHeader.Size > maxAvatarBytes {
+		c.Error(httpcore.NewAPIError(http.StatusBadRequest, "avatar_too_large", "Profile photo must be 500 KB or smaller."))
+		return
 	}
 
 	me, err := h.profileClient.UploadAvatar(c.Request.Context(), claims, filename, file)

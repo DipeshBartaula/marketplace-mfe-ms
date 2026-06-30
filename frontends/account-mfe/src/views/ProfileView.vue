@@ -96,7 +96,7 @@ function handlePhotoSelected(event: Event) {
             class="hidden"
             @change="handlePhotoSelected"
           />
-          <p class="mt-1.5 max-w-[4.5rem] text-xs leading-snug text-muted-foreground">JPG or PNG</p>
+          <p class="mt-1.5 max-w-[4.5rem] text-xs leading-snug text-muted-foreground">JPG or PNG, max 500 KB</p>
         </div>
 
         <div class="min-w-0 flex-1 space-y-4">

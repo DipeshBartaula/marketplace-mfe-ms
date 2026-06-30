@@ -159,7 +159,23 @@ func (h *ProfileHandler) PutAvatar(w http.ResponseWriter, r *http.Request) {
 	if filename == "" {
 		filename = "avatar"
 	}
+	if header.Size > zitadelassets.MaxAvatarBytes {
+		writeAPIError(w, r, apiError{
+			StatusCode: http.StatusBadRequest,
+			Code:       "avatar_too_large",
+			Message:    zitadelassets.AvatarTooLargeMessage(),
+		})
+		return
+	}
 	if err := h.zitadelAssets.UploadMyAvatar(r.Context(), accessToken, filename, file); err != nil {
+		if zitadelassets.IsFileTooLargeError(err) {
+			writeAPIError(w, r, apiError{
+				StatusCode: http.StatusBadRequest,
+				Code:       "avatar_too_large",
+				Message:    zitadelassets.AvatarTooLargeMessage(),
+			})
+			return
+		}
 		if isZitadelAudienceError(err) {
 			writeAPIError(w, r, apiError{
 				StatusCode: http.StatusUnauthorized,
