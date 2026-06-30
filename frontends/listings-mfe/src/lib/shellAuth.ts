@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 
 export type ShellProps = {
-  getAuthSnapshot?: () => { isAuthenticated: boolean; isLoading?: boolean }
+  getAuthSnapshot?: () => { isAuthenticated: boolean; isLoading?: boolean; userId?: string }
   login?: () => Promise<void> | void
   subscribeToAuthChanges?: (listener: () => void) => () => void
+  openChatWidget?: (options?: { listingId?: string; conversationId?: string | null }) => void
 }
 
 export async function signInWithShell(shellProps?: ShellProps): Promise<void> {

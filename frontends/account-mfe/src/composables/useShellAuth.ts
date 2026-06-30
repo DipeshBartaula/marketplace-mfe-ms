@@ -15,6 +15,7 @@ type ShellAuthSnapshot = {
   isLoading: boolean
   displayName: string
   email: string | null
+  userId?: string
   username?: string
   firstName?: string
   lastName?: string

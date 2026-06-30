@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/messages"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"github.com/gin-gonic/gin"
 )
@@ -91,6 +92,24 @@ func classifyError(err error) apiError {
 				StatusCode: http.StatusBadGateway,
 				Code:       "listing_service_error",
 				Message:    "listing service unavailable",
+			}
+		}
+	}
+
+	var mErr *messages.APIError
+	if errors.As(err, &mErr) {
+		switch {
+		case mErr.StatusCode >= 400 && mErr.StatusCode < 500:
+			return apiError{
+				StatusCode: mErr.StatusCode,
+				Code:       "chat_service_client_error",
+				Message:    "chat service rejected the request",
+			}
+		default:
+			return apiError{
+				StatusCode: http.StatusBadGateway,
+				Code:       "chat_service_error",
+				Message:    "chat service unavailable",
 			}
 		}
 	}
