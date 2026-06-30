@@ -19,6 +19,7 @@ export interface ListingPreview {
   image: string
   badge?: string | null
   badgePosition?: BadgePosition | null
+  status?: "available" | "sold"
 }
 
 export interface Listing {

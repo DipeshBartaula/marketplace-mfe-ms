@@ -18,7 +18,7 @@ export const sellerService = {
 
     return {
       ...details,
-      avatar: "/images/avatar.png",
+      avatar: normalizeAssetUrl(details.first_name.charAt(0).toUpperCase()),
       rating: 4.8,
       reviewsCount: 42,
       followers: 120,
@@ -38,9 +38,10 @@ export const sellerService = {
       category: typeof item.category === "string" ? item.category : item.category.name,
       material: typeof item.material === "string" ? item.material : item.material.name,
       price: Number(item.price),
-      image: normalizeAssetUrl(item.images?.[0]?.url || item.image || ""),
+      image: normalizeAssetUrl(item.images?.[0] ||  ""),
       badge: item.badge,
       badgePosition: item.badgePosition,
+      status: item.deleted_at ? "sold" : "available",
     }));
   },
 };

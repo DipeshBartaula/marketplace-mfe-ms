@@ -1,25 +1,25 @@
-import React, { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Eye } from 'lucide-react'
-import { Button, Card } from '../components/ui'
-import { sellerService } from '../services/sellerService'
-import { ListingPreview, Seller } from '../types/listing'
-import { ShellProps } from '../lib/shellAuth'
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Eye } from "lucide-react";
+import { Button, Card } from "../components/ui";
+import { sellerService } from "../services/sellerService";
+import { ListingPreview, Seller } from "../types/listing";
+import { ShellProps } from "../lib/shellAuth";
 
 export default function SellerProfile({
   shellProps,
 }: {
-  shellProps?: ShellProps
+  shellProps?: ShellProps;
 }) {
-  const { sellerId } = useParams()
-  const [seller, setSeller] = useState<Seller | null>(null)
-  const [listings, setListings] = useState<ListingPreview[]>([])
-  const [loading, setLoading] = useState(true)
-  const navigate = useNavigate()
+  const { sellerId } = useParams();
+  const [seller, setSeller] = useState<Seller | null>(null);
+  const [listings, setListings] = useState<ListingPreview[]>([]);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    if (!sellerId) return
-    let mounted = true
+    if (!sellerId) return;
+    let mounted = true;
 
     Promise.all([
       sellerService.getSellerProfile(sellerId),
@@ -27,16 +27,16 @@ export default function SellerProfile({
     ])
       .then(([profile, sellerListings]) => {
         if (mounted) {
-          setSeller(profile)
-          setListings(sellerListings)
+          setSeller(profile);
+          setListings(sellerListings);
         }
       })
-      .finally(() => mounted && setLoading(false))
+      .finally(() => mounted && setLoading(false));
 
     return () => {
-      mounted = false
-    }
-  }, [sellerId])
+      mounted = false;
+    };
+  }, [sellerId]);
 
   if (loading) {
     return (
@@ -45,7 +45,7 @@ export default function SellerProfile({
           Loading seller shop…
         </p>
       </main>
-    )
+    );
   }
 
   if (!seller) {
@@ -53,10 +53,10 @@ export default function SellerProfile({
       <main className="min-h-screen bg-background text-foreground px-6 py-10 flex items-center justify-center">
         <p className="text-lg text-destructive">Seller not found.</p>
       </main>
-    )
+    );
   }
 
-  const fullName = `${seller.first_name} ${seller.last_name}`
+  const fullName = `${seller.first_name} ${seller.last_name}`;
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -73,17 +73,9 @@ export default function SellerProfile({
               </button>
 
               <div className="w-16 h-16 rounded-full overflow-hidden border border-border bg-muted">
-                {seller.avatar ? (
-                  <img
-                    src={seller.avatar}
-                    alt={fullName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-muted text-xl font-semibold">
-                    {seller.first_name.charAt(0).toUpperCase()}
-                  </div>
-                )}
+                <div className="w-full h-full flex items-center justify-center bg-muted text-xl font-semibold">
+                  {seller.first_name.charAt(0).toUpperCase()}
+                </div>
               </div>
             </div>
 
@@ -158,7 +150,7 @@ export default function SellerProfile({
             </p>
           </div>
 
-          <Button variant="outline" size="sm" onClick={() => navigate('/')}>
+          <Button variant="outline" size="sm" onClick={() => navigate("/")}>
             Browse Listings
           </Button>
         </div>
@@ -173,7 +165,7 @@ export default function SellerProfile({
               <Card
                 key={listing.id}
                 className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all"
-                onClick={() => navigate(`/${listing.id}`)}
+                onClick={() => navigate(`/listing/${listing.id}`)}
               >
                 <div className="overflow-hidden rounded-3xl bg-muted">
                   <img
@@ -201,9 +193,15 @@ export default function SellerProfile({
                       ${listing.price}
                     </span>
 
-                    <Button variant="ghost" size="sm" className="gap-2">
-                      <Eye className="w-4 h-4" /> Browse
-                    </Button>
+                    {listing.status === "sold" ? (
+                      <span className="text-sm font-medium text-destructive">
+                        Sold Out
+                      </span>
+                    ) : (
+                      <Button variant="ghost" size="sm" className="gap-2">
+                        <Eye className="w-4 h-4" /> Browse
+                      </Button>
+                    )}
                   </div>
                 </div>
               </Card>
@@ -212,5 +210,5 @@ export default function SellerProfile({
         )}
       </section>
     </main>
-  )
+  );
 }
