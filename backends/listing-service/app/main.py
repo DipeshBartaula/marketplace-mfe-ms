@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core.database import engine
 from app.models import Base
-from app.controllers import listing
+from app.controllers import listing, favorite
 from app.utils.constants import STATIC_MOUNT_PATH, STATIC_DIR
 
 
@@ -20,6 +20,7 @@ app.add_middleware(
 )
 
 app.include_router(listing.router)
+app.include_router(favorite.router)
 
 import os
 os.makedirs(STATIC_DIR, exist_ok=True)

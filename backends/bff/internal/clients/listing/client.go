@@ -28,16 +28,25 @@ type Image struct {
 	URL string `json:"url"`
 }
 
+type SellerDetails struct {
+	ID        string  `json:"id"`
+	Email     *string `json:"email,omitempty"`
+	FirstName *string `json:"first_name,omitempty"`
+	LastName  *string `json:"last_name,omitempty"`
+	Phone     *string `json:"phone,omitempty"`
+}
+
 type Listing struct {
-	ID            string    `json:"id"`
-	Title         string    `json:"title"`
-	Description   string    `json:"description,omitempty"`
-	Price         float64   `json:"price"`
-	Condition     string    `json:"condition"`
-	Seller        string    `json:"seller"`
-	CategoryID    int       `json:"category_id"`
-	MaterialID    int       `json:"material_id"`
-	Category      Category  `json:"category"`
+	ID            string         `json:"id"`
+	Title         string         `json:"title"`
+	Description   string         `json:"description,omitempty"`
+	Price         float64        `json:"price"`
+	Condition     string         `json:"condition"`
+	Seller        string         `json:"seller"`
+	SellerDetails *SellerDetails `json:"seller_details,omitempty"`
+	CategoryID    int            `json:"category_id"`
+	MaterialID    int            `json:"material_id"`
+	Category      Category       `json:"category"`
 	Material      Material  `json:"material"`
 	Images        []Image   `json:"images"`
 	Location      string    `json:"location"`
@@ -56,6 +65,7 @@ type FileUpload struct {
 
 type Client interface {
 	GetListings(ctx context.Context, skip int, limit int) ([]Listing, error)
+	GetListingsBySeller(ctx context.Context, sellerID string, skip int, limit int) ([]Listing, error)
 	GetMyListings(ctx context.Context, claims auth.Claims, skip int, limit int) ([]Listing, error)
 	GetCategories(ctx context.Context) ([]Category, error)
 	GetMaterials(ctx context.Context) ([]Material, error)
@@ -63,6 +73,9 @@ type Client interface {
 	CreateListing(ctx context.Context, claims auth.Claims, listingData string, files []FileUpload) (Listing, error)
 	UpdateListing(ctx context.Context, claims auth.Claims, id string, listingData string, files []FileUpload) (Listing, error)
 	DeleteListing(ctx context.Context, claims auth.Claims, id string) (Listing, error)
+	AddFavorite(ctx context.Context, claims auth.Claims, listingID string) (Listing, error)
+	GetFavorites(ctx context.Context, claims auth.Claims) ([]Listing, error)
+	RemoveFavorite(ctx context.Context, claims auth.Claims, listingID string) (Listing, error)
 }
 
 type APIError struct {
@@ -99,6 +112,23 @@ func NewHTTPClient(baseURL string, audience string, provider TokenProvider, clie
 
 func (c *HTTPClient) GetListings(ctx context.Context, skip int, limit int) ([]Listing, error) {
 	endpoint, err := httpx.JoinPath(c.baseURL, "listings/")
+	if err != nil {
+		return nil, err
+	}
+	endpoint = fmt.Sprintf("%s?skip=%d&limit=%d", endpoint, skip, limit)
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpx.DoJSON[[]Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) GetListingsBySeller(ctx context.Context, sellerID string, skip int, limit int) ([]Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "listings", "seller", sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -251,6 +281,63 @@ func (c *HTTPClient) doMultipartRequest(ctx context.Context, method string, url 
 
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
+	if err := c.addAuth(req, claims); err != nil {
+		return Listing{}, err
+	}
+
+	return httpx.DoJSON[Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) AddFavorite(ctx context.Context, claims auth.Claims, listingID string) (Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "favorites", listingID)
+	if err != nil {
+		return Listing{}, err
+	}
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodPost, endpoint, nil)
+	if err != nil {
+		return Listing{}, err
+	}
+	if err := c.addAuth(req, claims); err != nil {
+		return Listing{}, err
+	}
+
+	return httpx.DoJSON[Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) GetFavorites(ctx context.Context, claims auth.Claims) ([]Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "favorites/")
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.addAuth(req, claims); err != nil {
+		return nil, err
+	}
+
+	return httpx.DoJSON[[]Listing](c.client, req, func(statusCode int, message string) error {
+		return &APIError{StatusCode: statusCode, Message: message}
+	})
+}
+
+func (c *HTTPClient) RemoveFavorite(ctx context.Context, claims auth.Claims, listingID string) (Listing, error) {
+	endpoint, err := httpx.JoinPath(c.baseURL, "favorites", listingID)
+	if err != nil {
+		return Listing{}, err
+	}
+
+	req, err := httpx.NewJSONRequest(ctx, http.MethodDelete, endpoint, nil)
+	if err != nil {
+		return Listing{}, err
+	}
 	if err := c.addAuth(req, claims); err != nil {
 		return Listing{}, err
 	}

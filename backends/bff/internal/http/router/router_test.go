@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/auth"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/oidcclient"
@@ -88,8 +89,47 @@ func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
 		Config:         cfg,
 		SessionManager: sessionManager,
 		ProfileClient:  profileClient,
+		ListingClient:  &fakeListingClient{},
 		OIDCClient:     oidc,
 	}
+}
+
+type fakeListingClient struct {
+	listing.Client
+	addFavResponse    listing.Listing
+	addFavErr         error
+	getFavResponse    []listing.Listing
+	getFavErr         error
+	removeFavResponse listing.Listing
+	removeFavErr      error
+	lastClaims        auth.Claims
+	lastListingID     string
+}
+
+func (f *fakeListingClient) AddFavorite(_ context.Context, claims auth.Claims, id string) (listing.Listing, error) {
+	f.lastClaims = claims
+	f.lastListingID = id
+	if f.addFavErr != nil {
+		return listing.Listing{}, f.addFavErr
+	}
+	return f.addFavResponse, nil
+}
+
+func (f *fakeListingClient) GetFavorites(_ context.Context, claims auth.Claims) ([]listing.Listing, error) {
+	f.lastClaims = claims
+	if f.getFavErr != nil {
+		return nil, f.getFavErr
+	}
+	return f.getFavResponse, nil
+}
+
+func (f *fakeListingClient) RemoveFavorite(_ context.Context, claims auth.Claims, id string) (listing.Listing, error) {
+	f.lastClaims = claims
+	f.lastListingID = id
+	if f.removeFavErr != nil {
+		return listing.Listing{}, f.removeFavErr
+	}
+	return f.removeFavResponse, nil
 }
 
 func TestPublicEndpoints(t *testing.T) {
@@ -641,5 +681,93 @@ func TestProfileClientUnhandledErrorMappedTo500(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", rec.Code)
+	}
+}
+
+func TestGetFavoritesSuccess(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	fakeListings := []listing.Listing{
+		{ID: "listing-123", Title: "Test Item", Price: 42.0},
+	}
+	fakeListingCl := &fakeListingClient{getFavResponse: fakeListings}
+	
+	deps := baseDeps(&fakeProfileClient{}, oidcServer.URL)
+	deps.ListingClient = fakeListingCl
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/favorites/", nil)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	
+	var resp []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(resp) != 1 || resp[0]["id"] != "listing-123" {
+		t.Fatalf("expected 1 listing with id listing-123, got %v", resp)
+	}
+}
+
+func TestAddFavoriteSuccess(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	fakeListingCl := &fakeListingClient{
+		addFavResponse: listing.Listing{ID: "listing-123", Title: "Test Item"},
+	}
+	
+	deps := baseDeps(&fakeProfileClient{}, oidcServer.URL)
+	deps.ListingClient = fakeListingCl
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/favorites/listing-123", nil)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	req.AddCookie(&http.Cookie{Name: "csrf", Value: sess.CSRFToken})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if fakeListingCl.lastListingID != "listing-123" {
+		t.Fatalf("expected listing ID listing-123, got %s", fakeListingCl.lastListingID)
+	}
+}
+
+func TestRemoveFavoriteSuccess(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	fakeListingCl := &fakeListingClient{
+		removeFavResponse: listing.Listing{ID: "listing-123", Title: "Test Item"},
+	}
+	
+	deps := baseDeps(&fakeProfileClient{}, oidcServer.URL)
+	deps.ListingClient = fakeListingCl
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/favorites/listing-123", nil)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	req.AddCookie(&http.Cookie{Name: "csrf", Value: sess.CSRFToken})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if fakeListingCl.lastListingID != "listing-123" {
+		t.Fatalf("expected listing ID listing-123, got %s", fakeListingCl.lastListingID)
 	}
 }
