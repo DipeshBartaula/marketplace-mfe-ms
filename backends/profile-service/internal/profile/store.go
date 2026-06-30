@@ -38,8 +38,9 @@ type Store interface {
 }
 
 var (
-	ErrUserIDRequired       = errors.New("user id is required")
-	ErrZitadelNotConfigured = errors.New("zitadel profile updates are not configured")
+	ErrUserIDRequired     = errors.New("user id is required")
+	ErrMissingAccessToken = errors.New("access token is required for profile updates")
+	ErrZitadelNotConfigured = errors.New("zitadel is not configured")
 )
 
 type MemoryStore struct {

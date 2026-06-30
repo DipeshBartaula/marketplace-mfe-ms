@@ -1,6 +1,6 @@
-# ZITADEL Profile Updates (Service User PAT)
+# ZITADEL Profile Updates (User API v2)
 
-This guide explains how each developer sets up their **own** ZITADEL service user and Personal Access Token (PAT) so profile edits on the account page are saved back to ZITADEL.
+Profile edits on the account page use the logged-in user's access token via the [ZITADEL User API v2](https://zitadel.com/docs/apis/introduction) — **no service account or PAT is required**.
 
 Related docs:
 
@@ -12,161 +12,63 @@ Related docs:
 
 | Feature | Required config |
 |---------|-----------------|
-| Login, view profile | OIDC vars only (`OIDC_*`) — see [`ZITADEL-LOGIN.md`](ZITADEL-LOGIN.md) |
-| **Save / edit profile** | `ZITADEL_SERVICE_USER_PAT` in `backends/profile-service/.env` |
-| **Profile photo upload** | `OIDC_SCOPE` in BFF must include `urn:zitadel:iam:org:project:id:zitadel:aud`; profile-service handles upload via Zitadel Assets API |
+| Login, view profile | OIDC vars in BFF — see [`ZITADEL-LOGIN.md`](ZITADEL-LOGIN.md) |
+| **Save / edit profile** | User access token with Zitadel API audience scope |
+| **Profile photo upload** | Same audience scope; profile-service uses Zitadel Assets API |
 
-When a user clicks **Save** on `/account`, the BFF forwards the request to **profile-service**, which calls Zitadel User Service v2:
+When a user clicks **Save** on `/account`:
+
+1. BFF forwards the request to **profile-service** with the user's access token.
+2. profile-service calls User API v2 on behalf of that user:
 
 ```http
 PATCH /v2/users/{userId}
-Authorization: Bearer <service-user-pat>
+Authorization: Bearer <user-access-token>
 ```
 
-That PAT must belong to a service user with permission to update users in your organization.
+See [UpdateUser](https://zitadel.com/docs/reference/api/user/zitadel.user.v2.UserService.UpdateUser) for the request body (`username`, `human.profile` with `givenName`, `familyName`, `nickName`, `displayName`, `preferredLanguage`, `gender`).
+
+Profile reads use [GetUserByID](https://zitadel.com/docs/reference/api/user/zitadel.user.v2.UserService.GetUserByID):
+
+```http
+GET /v2/users/{userId}
+Authorization: Bearer <user-access-token>
+```
 
 ---
 
-## Recommended approach: one service user per developer
+## Required setup
 
-Each developer creates **their own** service user and PAT.
+### 1) OIDC scope (BFF)
 
-Examples:
-
-- `bff-profile-dev-alice`
-- `bff-profile-dev-bob`
-- `bff-profile-dev-charlie`
-
-**Why not share one PAT?**
-
-- Each developer can be revoked independently
-- Leaked tokens do not affect the whole team
-- Clearer audit trail in ZITADEL
-
-**What is shared across the team?**
-
-- ZITADEL tenant URL (`ZITADEL_API_BASE_URL` / `OIDC_ISSUER_URL`)
-- OIDC login application (same BFF client for local dev)
-- Organization and roles policy
-
-**What is never shared or committed?**
-
-- Personal Access Tokens — keep them in local `.env` only
-- `.env` files are gitignored (`**/.env`)
-
----
-
-## Per-developer setup
-
-### 1) Create your service user
-
-1. Open the [ZITADEL Console](https://zitadel.com/) and select your **organization**.
-2. Go to **Users** → **Service Users**.
-3. Click **New**.
-4. Use a personal name, for example:
-   - **User name:** `bff-profile-dev-alice`
-   - **Display name:** `BFF Profile Dev (Alice)`
-   - **Access Token Type:** `Bearer`
-5. Click **Create**.
-
-### 2) Grant `ORG_USER_MANAGER`
-
-The service user needs permission to update human user profiles (`user.write`).
-
-1. Go to **Organization** → **Members** (or **Administrators** / **Authorizations**).
-2. Click **New** / **Add member**.
-3. Select your service user (e.g. `bff-profile-dev-alice`).
-4. Assign role: **`ORG_USER_MANAGER`**
-   - Alternative for local dev only: **`ORG_OWNER`** (broader access; not recommended for production service accounts).
-5. Save.
-
-### 3) Generate your PAT
-
-1. Open **your** service user in the console.
-2. Go to **Personal Access Tokens** (or **Access Tokens**).
-3. Click **New**.
-4. Optionally set an expiration date (recommended for dev tokens).
-5. Click **Add** / **Create**.
-6. **Copy the token immediately** — ZITADEL will not show it again.
-
-Store the PAT in a password manager. Do not paste it into Slack, email, or git.
-
-### 4) Add to local profile-service env
-
-Copy the example env if you have not already:
-
-```bash
-cp backends/profile-service/.env.example backends/profile-service/.env
-```
-
-Add or update these lines in `backends/profile-service/.env`:
+The user's access token must include the Zitadel API audience. In `backends/bff/.env`:
 
 ```env
-# Profile reads (userinfo) and writes (User Service v2)
-OIDC_ISSUER_URL=https://<your-zitadel-domain>
-ZITADEL_API_BASE_URL=https://<your-zitadel-domain>
-ZITADEL_SERVICE_USER_PAT=<your-personal-pat>
+OIDC_SCOPE=openid profile email offline_access urn:zitadel:iam:org:project:id:zitadel:aud
 ```
 
-Notes:
+After changing scope, users must **log out and log back in**.
 
-- `ZITADEL_API_BASE_URL` must match `OIDC_ISSUER_URL` (same tenant domain, no path suffix).
-- If `ZITADEL_API_BASE_URL` is omitted, profile-service defaults to `OIDC_ISSUER_URL`.
+### 2) Zitadel issuer (profile-service)
 
-### 5) Restart profile-service (and BFF if running)
+In `backends/profile-service/.env`:
 
-**Docker:**
+```env
+OIDC_ISSUER_URL=https://<your-zitadel-domain>
+INTERNAL_JWT_SECRET=<same-as-bff>
+```
+
+### 3) Restart services
 
 ```bash
 docker compose -f backends/docker-compose.yml up -d --build profile-service bff
 ```
 
-**Local Go process:**
+### 4) Verify
 
-Stop and restart profile-service so it reloads `.env`.
-
-### 6) Verify
-
-1. Start the app and open `http://localhost:7000/account`.
-2. Log in with your human ZITADEL user.
-3. Edit a field (e.g. First Name) and click **Save**.
-4. Refresh the page — the change should persist.
-5. Confirm in ZITADEL Console → **Users** → your human user → profile shows the update.
-
-Optional PAT check (replace placeholders):
-
-```bash
-curl -X PATCH "https://<your-zitadel-domain>/v2/users/<user-id>" \
-  -H "Authorization: Bearer <your-pat>" \
-  -H "Content-Type: application/json" \
-  -d '{"human":{"profile":{"givenName":"Test"}}}'
-```
-
-- `200 OK` — PAT and permissions are correct
-- `401` — invalid or expired PAT
-- `403` — missing `ORG_USER_MANAGER` (or equivalent) role
-
----
-
-## Onboarding checklist (new developer)
-
-- [ ] Complete OIDC login setup from [`ZITADEL-LOGIN.md`](ZITADEL-LOGIN.md)
-- [ ] Create personal service user `bff-profile-dev-<name>`
-- [ ] Assign **`ORG_USER_MANAGER`** to that service user
-- [ ] Generate personal PAT and store it securely
-- [ ] Add `ZITADEL_SERVICE_USER_PAT` to local `backends/profile-service/.env`
-- [ ] Restart profile-service
-- [ ] Test Save on `/account`
-
-Developers who only work on listings, chat, or other features can skip the PAT setup unless they need to test profile editing.
-
----
-
-## When a developer leaves the team
-
-1. Revoke or delete their PAT in ZITADEL.
-2. Remove their service user (or remove its organization role).
-3. No other developer's PAT needs to be rotated.
+1. Open `http://localhost:7000/account` and log in.
+2. Edit a field and click **Save**.
+3. Refresh — the change should persist.
 
 ---
 
@@ -174,12 +76,10 @@ Developers who only work on listings, chat, or other features can skip the PAT s
 
 | Error / symptom | Likely cause | Fix |
 |-----------------|--------------|-----|
-| `profile updates require ZITADEL_SERVICE_USER_PAT` | PAT not set in profile-service `.env` | Add PAT to `backends/profile-service/.env` and restart profile-service |
-| `zitadel_update_failed` + `403` | Service user lacks role | Grant `ORG_USER_MANAGER` |
-| `zitadel_update_failed` + `401` | Invalid or expired PAT | Generate a new PAT |
-| `zitadel_update_failed` + `409` | Username already taken | Choose a different username |
+| `zitadel_audience_required` / `invalid audience` | Token missing Zitadel API audience | Add audience scope to BFF `OIDC_SCOPE`, log out and back in |
+| `missing_access_token` | Session has no user token | Log out and log back in |
+| `zitadel_update_failed` + `403` | Token lacks `user.write` on self | Confirm audience scope; re-login |
 | Save works but page shows old data | Stale session | Log out and log back in |
-| Service still uses old config | Container not rebuilt | `docker compose ... up -d --build profile-service bff` |
 
 Check profile-service logs:
 
@@ -187,45 +87,8 @@ Check profile-service logs:
 docker compose -f backends/docker-compose.yml logs profile-service --tail 30
 ```
 
-Look for `failed to update zitadel user` — the log includes the ZITADEL error body.
-
 ---
 
-## Alternative: shared service user (Option A)
+## Profile photo
 
-For a solo project or quick demo, one team service user (e.g. `bff-profile-updater`) with multiple PATs is acceptable:
-
-1. Create one service user.
-2. Grant `ORG_USER_MANAGER`.
-3. Each developer creates their **own PAT** on that same service user.
-
-Option B (one service user **per** developer) is preferred for real teams because access can be revoked per person without affecting others.
-
----
-
-## Profile photo upload
-
-Profile photos use ZITADEL's Assets API (`POST /assets/v1/users/me/avatar`) with the **logged-in user's access token**, not the service user PAT.
-
-The access token must include the ZITADEL API in its audience. Add this scope to `OIDC_SCOPE` in `backends/bff/.env`:
-
-```env
-OIDC_SCOPE=openid profile email offline_access urn:zitadel:iam:org:project:id:zitadel:aud
-```
-
-If this scope was missing when you logged in, photo upload fails with `invalid audience`. Fix:
-
-1. Add the scope to `backends/bff/.env` (or rely on the BFF default).
-2. Rebuild/restart the BFF container.
-3. **Log out and log back in** so ZITADEL issues a new access token with the correct audience.
-
----
-
-## Production / staging
-
-Use a dedicated service user per environment (not personal dev accounts), for example:
-
-- `bff-profile-staging`
-- `bff-profile-prod`
-
-Store the PAT in your secrets manager (GitHub Actions secrets, Docker secrets, Azure Key Vault, etc.). Never commit production PATs to the repository.
+Avatar upload/download uses the same user access token against the [Assets API](https://zitadel.com/docs/apis/introduction) (`/assets/v1/users/me/avatar`).

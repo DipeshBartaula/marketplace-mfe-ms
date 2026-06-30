@@ -44,15 +44,14 @@ func main() {
 	}
 
 	httpClient := &http.Client{Timeout: 10 * time.Second}
-	userClient := zitadeluser.New(cfg.ZitadelAPIBaseURL, cfg.ZitadelServiceUserPAT, httpClient)
-	userInfoClient := oidc.NewUserInfoClient(cfg.OIDCIssuerURL, httpClient)
+	userClient := zitadeluser.New(cfg.OIDCIssuerURL, httpClient)
 	assetsClient := zitadelassets.New(cfg.OIDCIssuerURL, httpClient)
 
 	var store profile.Store
-	if userClient.Enabled() || userInfoClient.Enabled() {
-		store = profile.NewZitadelStore(userClient, userInfoClient, assetsClient.Enabled())
+	if userClient.Enabled() {
+		store = profile.NewZitadelStore(userClient, assetsClient.Enabled())
 	} else {
-		logger.Warn("Zitadel not configured; using in-memory profile store")
+		logger.Warn("OIDC_ISSUER_URL not configured; using in-memory profile store")
 		store = profile.NewMemoryStore()
 	}
 

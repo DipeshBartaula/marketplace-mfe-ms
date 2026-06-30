@@ -6,20 +6,17 @@ import (
 	"strings"
 
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/auth"
-	"example.com/microfrontends-and-microservices/backends/profile-service/internal/oidc"
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/zitadeluser"
 )
 
 type ZitadelStore struct {
 	userClient    *zitadeluser.Client
-	userInfo      *oidc.UserInfoClient
 	avatarEnabled bool
 }
 
-func NewZitadelStore(userClient *zitadeluser.Client, userInfo *oidc.UserInfoClient, avatarEnabled bool) *ZitadelStore {
+func NewZitadelStore(userClient *zitadeluser.Client, avatarEnabled bool) *ZitadelStore {
 	return &ZitadelStore{
 		userClient:    userClient,
-		userInfo:      userInfo,
 		avatarEnabled: avatarEnabled,
 	}
 }
@@ -36,16 +33,16 @@ func (s *ZitadelStore) GetMe(ctx context.Context, claims auth.Claims) (Me, error
 	me.AvatarURL = avatarURL(s.avatarEnabled)
 
 	accessToken := strings.TrimSpace(claims.AccessToken)
-	if accessToken == "" || s.userInfo == nil || !s.userInfo.Enabled() {
+	if accessToken == "" || s.userClient == nil || !s.userClient.Enabled() {
 		return me, nil
 	}
 
-	userInfo, err := s.userInfo.FetchUserInfo(ctx, accessToken)
+	user, err := s.userClient.GetUser(ctx, accessToken, claims.Subject)
 	if err != nil {
-		return me, fmt.Errorf("fetch userinfo: %w", err)
+		return me, fmt.Errorf("get user: %w", err)
 	}
 
-	applyUserInfo(&me, userInfo)
+	applyZitadelUser(&me, user)
 	return me, nil
 }
 
@@ -53,11 +50,15 @@ func (s *ZitadelStore) UpdateMe(ctx context.Context, claims auth.Claims, req Upd
 	if strings.TrimSpace(claims.Subject) == "" {
 		return Me{}, ErrUserIDRequired
 	}
+	accessToken := strings.TrimSpace(claims.AccessToken)
+	if accessToken == "" {
+		return Me{}, ErrMissingAccessToken
+	}
 	if s.userClient == nil || !s.userClient.Enabled() {
 		return Me{}, ErrZitadelNotConfigured
 	}
 
-	updateReq := zitadeluser.UpdateProfileRequest{
+	user, err := s.userClient.UpdateUser(ctx, accessToken, claims.Subject, zitadeluser.UpdateProfileRequest{
 		Username:    strings.TrimSpace(req.Username),
 		FirstName:   strings.TrimSpace(req.FirstName),
 		LastName:    strings.TrimSpace(req.LastName),
@@ -65,36 +66,36 @@ func (s *ZitadelStore) UpdateMe(ctx context.Context, claims auth.Claims, req Upd
 		DisplayName: strings.TrimSpace(req.DisplayName),
 		Gender:      strings.TrimSpace(req.Gender),
 		Language:    strings.TrimSpace(req.Language),
-	}
-
-	if err := s.userClient.UpdateHumanUser(ctx, claims.Subject, updateReq); err != nil {
+	})
+	if err != nil {
 		return Me{}, fmt.Errorf("update zitadel user: %w", err)
 	}
 
 	me := Me{
-		ID:          claims.Subject,
-		Email:       strings.TrimSpace(claims.Email),
-		Username:    firstNonEmpty(updateReq.Username),
-		FirstName:   firstNonEmpty(updateReq.FirstName),
-		LastName:    firstNonEmpty(updateReq.LastName),
-		Nickname:    firstNonEmpty(updateReq.Nickname),
-		DisplayName: firstNonEmpty(updateReq.DisplayName),
-		Gender:      firstNonEmpty(updateReq.Gender),
-		Language:    firstNonEmpty(updateReq.Language),
+		ID:          firstNonEmpty(user.ID, claims.Subject),
+		Email:       firstNonEmpty(user.Email, claims.Email),
+		Username:    user.Username,
+		FirstName:   user.FirstName,
+		LastName:    user.LastName,
+		Nickname:    user.Nickname,
+		DisplayName: user.DisplayName,
+		Gender:      user.Gender,
+		Language:    user.Language,
 		AvatarURL:   avatarURL(s.avatarEnabled),
 	}
 	return me, nil
 }
 
-func applyUserInfo(me *Me, userInfo oidc.UserInfo) {
-	me.Username = firstNonEmpty(userInfo.PreferredUsername, me.Username)
-	me.Email = firstNonEmpty(userInfo.Email, me.Email)
-	me.FirstName = firstNonEmpty(userInfo.GivenName, me.FirstName)
-	me.LastName = firstNonEmpty(userInfo.FamilyName, me.LastName)
-	me.Nickname = firstNonEmpty(userInfo.Nickname, me.Nickname)
-	me.DisplayName = firstNonEmpty(userInfo.Name, me.DisplayName, userInfo.PreferredUsername)
-	me.Gender = firstNonEmpty(userInfo.Gender, me.Gender)
-	me.Language = firstNonEmpty(userInfo.Locale, me.Language)
+func applyZitadelUser(me *Me, user zitadeluser.UserProfile) {
+	me.ID = firstNonEmpty(user.ID, me.ID)
+	me.Username = firstNonEmpty(user.Username, me.Username)
+	me.Email = firstNonEmpty(user.Email, me.Email)
+	me.FirstName = firstNonEmpty(user.FirstName, me.FirstName)
+	me.LastName = firstNonEmpty(user.LastName, me.LastName)
+	me.Nickname = firstNonEmpty(user.Nickname, me.Nickname)
+	me.DisplayName = firstNonEmpty(user.DisplayName, me.DisplayName)
+	me.Gender = firstNonEmpty(user.Gender, me.Gender)
+	me.Language = firstNonEmpty(user.Language, me.Language)
 }
 
 func avatarURL(enabled bool) string {

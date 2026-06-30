@@ -185,11 +185,25 @@ func writeProfileError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, profile.ErrUserIDRequired):
 		writeAPIError(w, r, apiError{StatusCode: http.StatusBadRequest, Code: "invalid_request", Message: err.Error()})
+	case errors.Is(err, profile.ErrMissingAccessToken):
+		writeAPIError(w, r, apiError{
+			StatusCode: http.StatusUnauthorized,
+			Code:       "missing_access_token",
+			Message:    "Log out and log back in to update your profile",
+		})
 	case errors.Is(err, profile.ErrZitadelNotConfigured):
-		writeAPIError(w, r, apiError{StatusCode: http.StatusServiceUnavailable, Code: "zitadel_not_configured", Message: "profile updates require ZITADEL_SERVICE_USER_PAT"})
+		writeAPIError(w, r, apiError{StatusCode: http.StatusServiceUnavailable, Code: "zitadel_not_configured", Message: "profile service is not configured for Zitadel"})
 	default:
-		if strings.Contains(strings.ToLower(err.Error()), "userinfo") {
-			writeAPIError(w, r, apiError{StatusCode: http.StatusBadGateway, Code: "zitadel_userinfo_failed", Message: "failed to load profile from Zitadel"})
+		if strings.Contains(strings.ToLower(err.Error()), "invalid audience") || strings.Contains(strings.ToLower(err.Error()), "app-zxfako") {
+			writeAPIError(w, r, apiError{
+				StatusCode: http.StatusUnauthorized,
+				Code:       "zitadel_audience_required",
+				Message:    "Log out and log back in to enable profile updates",
+			})
+			return
+		}
+		if strings.Contains(strings.ToLower(err.Error()), "get user") {
+			writeAPIError(w, r, apiError{StatusCode: http.StatusBadGateway, Code: "zitadel_profile_failed", Message: "failed to load profile from Zitadel"})
 			return
 		}
 		if strings.Contains(strings.ToLower(err.Error()), "zitadel") {
