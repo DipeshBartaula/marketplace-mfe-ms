@@ -231,6 +231,7 @@ export default function ListingDetails({
 
             <div className="space-y-4 mb-10">
               <Button
+                type="button"
                 size="lg"
                 className="w-full text-base h-12 bg-[#8C2323] hover:bg-[#701c1c] text-white border-transparent disabled:bg-muted disabled:text-muted-foreground"
                 disabled={isSold}
@@ -247,6 +248,7 @@ export default function ListingDetails({
                 <MessageSquare className="w-5 h-5 mr-2" /> Message Seller
               </Button>
               <Button
+                type="button"
                 variant={isSaved ? "destructive" : "outline"}
                 size="lg"
                 className="w-full text-base h-12 text-primary hover:text-primary hover:bg-primary/5 border-primary/20"
