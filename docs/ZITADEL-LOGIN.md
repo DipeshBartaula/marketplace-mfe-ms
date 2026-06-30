@@ -136,3 +136,10 @@ openssl rand -base64 48 | tr '+/' '-_' | tr -d '\n'
 - `OIDC_PRIVATE_KEY` is pasted without `\n` escapes
 - `SESSION_COOKIE_SECURE=true` while testing on plain `http://localhost`
 - `INTERNAL_JWT_SECRET` differs between BFF and `profile-service`
+
+## 7) Profile updates (Save on account page)
+
+Saving profile edits from `/account` requires a ZITADEL service user PAT in `backends/bff/.env`.
+Each developer should create their own service user and PAT.
+
+See: [`ZITADEL-PROFILE-UPDATES.md`](ZITADEL-PROFILE-UPDATES.md)

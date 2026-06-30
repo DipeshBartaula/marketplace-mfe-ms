@@ -37,6 +37,7 @@ export interface Listing {
   images: string[]
   sellerId: string               
   seller: Seller  
+  deletedAt?: string | null
 }
 
 export interface ListingApiResponse {

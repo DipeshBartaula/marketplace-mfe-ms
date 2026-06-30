@@ -60,6 +60,7 @@ const normalizeListing = (item: ListingApiResponse): Listing => ({
     since: "2024",
     location: item.location,
   },
+  deletedAt: item.deleted_at ?? null,
 });
 
 const extractErrorMessage = async (response: Response): Promise<string> => {

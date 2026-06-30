@@ -54,8 +54,9 @@ func (v *Verifier) Verify(_ context.Context, rawToken string) (auth.Claims, erro
 	subject, _ := claims["sub"].(string)
 	email, _ := claims["email"].(string)
 	scope, _ := claims["scope"].(string)
+	accessToken, _ := claims["access_token"].(string)
 	if subject == "" {
 		return auth.Claims{}, fmt.Errorf("subject is required")
 	}
-	return auth.Claims{Subject: subject, Email: email, Scope: scope, RawToken: rawToken}, nil
+	return auth.Claims{Subject: subject, Email: email, Scope: scope, AccessToken: accessToken, RawToken: rawToken}, nil
 }

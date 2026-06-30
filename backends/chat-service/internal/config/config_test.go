@@ -41,3 +41,19 @@ func TestLoadFromEnv(t *testing.T) {
 		t.Errorf("unexpected AllowedOrigins: %v", cfg.AllowedOrigins)
 	}
 }
+
+func TestLoadFromEnvRequiresInternalJWTSecretForInternalMode(t *testing.T) {
+	os.Setenv("PORT", "9999")
+	os.Setenv("AUTH_MODE", "internal")
+	os.Unsetenv("INTERNAL_JWT_SECRET")
+
+	defer func() {
+		os.Unsetenv("PORT")
+		os.Unsetenv("AUTH_MODE")
+	}()
+
+	_, err := LoadFromEnv()
+	if err == nil {
+		t.Fatal("expected LoadFromEnv to fail without INTERNAL_JWT_SECRET in internal mode")
+	}
+}

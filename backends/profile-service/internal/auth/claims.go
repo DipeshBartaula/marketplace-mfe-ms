@@ -7,10 +7,11 @@ import (
 )
 
 type Claims struct {
-	Subject  string
-	Scope    string
-	Email    string
-	RawToken string
+	Subject     string
+	Scope       string
+	Email       string
+	AccessToken string
+	RawToken    string
 }
 
 type TokenVerifier interface {

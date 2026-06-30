@@ -58,13 +58,14 @@ func NewFallbackSigner(issuer string, secret string, ttl time.Duration) *Fallbac
 func (s *FallbackSigner) Sign(audience string, user auth.Claims) (string, error) {
 	now := s.now()
 	claims := jwt.MapClaims{
-		"iss":   s.issuer,
-		"sub":   user.Subject,
-		"email": user.Email,
-		"scope": user.Scope,
-		"aud":   audience,
-		"iat":   now.Unix(),
-		"exp":   now.Add(s.ttl).Unix(),
+		"iss":          s.issuer,
+		"sub":          user.Subject,
+		"email":        user.Email,
+		"scope":        user.Scope,
+		"access_token": user.AccessToken,
+		"aud":          audience,
+		"iat":          now.Unix(),
+		"exp":          now.Add(s.ttl).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString(s.secret)

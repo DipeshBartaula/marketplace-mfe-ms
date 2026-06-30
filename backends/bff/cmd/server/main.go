@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/messages"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/downstream"
@@ -71,6 +72,7 @@ func main() {
 
 	profileClient := profile.NewHTTPClient(cfg.ProfileServiceBaseURL, cfg.ProfileServiceAudience, tokenProvider, httpClient)
 	listingClient := listing.NewHTTPClient(cfg.ListingServiceBaseURL, "listing-service", tokenProvider, httpClient)
+	messagesClient := messages.NewHTTPClient(cfg.ChatServiceBaseURL, "chat-service", tokenProvider, httpClient)
 
 	router := httpserver.NewRouter(httpserver.Dependencies{
 		Config:         cfg,
@@ -78,6 +80,7 @@ func main() {
 		SessionManager: sessionManager,
 		ProfileClient:  profileClient,
 		ListingClient:  listingClient,
+		MessagesClient: messagesClient,
 		OIDCClient:     oidcClient,
 	})
 

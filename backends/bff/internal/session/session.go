@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -15,6 +16,12 @@ type Record struct {
 	Subject      string    `json:"subject"`
 	Email        string    `json:"email"`
 	DisplayName  string    `json:"displayName"`
+	Username     string    `json:"username"`
+	FirstName    string    `json:"firstName"`
+	LastName     string    `json:"lastName"`
+	Nickname     string    `json:"nickname"`
+	Gender       string    `json:"gender"`
+	Language     string    `json:"language"`
 	Scope        string    `json:"scope"`
 	AccessToken  string    `json:"accessToken"`
 	RefreshToken string    `json:"refreshToken"`
@@ -88,6 +95,41 @@ func (m *Manager) Get(ctx context.Context, sessionID string) (Record, error) {
 
 func (m *Manager) Delete(ctx context.Context, sessionID string) error {
 	return m.store.Delete(ctx, sessionID)
+}
+
+func (m *Manager) UpdateProfile(ctx context.Context, sessionID string, username string, firstName string, lastName string, nickname string, displayName string, gender string, language string, email string) (Record, error) {
+	record, err := m.Get(ctx, sessionID)
+	if err != nil {
+		return Record{}, err
+	}
+	if trimmed := strings.TrimSpace(username); trimmed != "" {
+		record.Username = trimmed
+	}
+	if trimmed := strings.TrimSpace(firstName); trimmed != "" {
+		record.FirstName = trimmed
+	}
+	if trimmed := strings.TrimSpace(lastName); trimmed != "" {
+		record.LastName = trimmed
+	}
+	if trimmed := strings.TrimSpace(nickname); trimmed != "" {
+		record.Nickname = trimmed
+	}
+	if trimmed := strings.TrimSpace(displayName); trimmed != "" {
+		record.DisplayName = trimmed
+	}
+	if trimmed := strings.TrimSpace(gender); trimmed != "" {
+		record.Gender = trimmed
+	}
+	if trimmed := strings.TrimSpace(language); trimmed != "" {
+		record.Language = trimmed
+	}
+	if trimmed := strings.TrimSpace(email); trimmed != "" {
+		record.Email = trimmed
+	}
+	if err := m.store.Save(ctx, record); err != nil {
+		return Record{}, err
+	}
+	return record, nil
 }
 
 func (m *Manager) UpdateTokens(ctx context.Context, sessionID string, accessToken string, refreshToken string) (Record, error) {

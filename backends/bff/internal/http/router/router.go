@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/messages"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
 	httpcore "example.com/microfrontends-and-microservices/backends/bff/internal/http"
@@ -18,6 +19,7 @@ type Dependencies struct {
 	SessionManager *session.Manager
 	ProfileClient  profile.Client
 	ListingClient  listing.Client
+	MessagesClient messages.Client
 	OIDCClient     *oidcclient.Client
 }
 
@@ -33,9 +35,10 @@ func NewRouter(deps Dependencies) *gin.Engine {
 
 	registerHealthRoutes(router, deps.Config)
 	registerAuthRoutes(router, deps)
-	registerAccountRoutes(router, deps.SessionManager, deps.ProfileClient)
+	registerAccountRoutes(router, deps.SessionManager, deps.ProfileClient, deps.OIDCClient, deps.Logger)
 	registerListingRoutes(router, deps.SessionManager, deps.ListingClient)
 	registerFavoriteRoutes(router, deps.SessionManager, deps.ListingClient)
+	registerMessageRoutes(router, deps.SessionManager, deps.ListingClient, deps.MessagesClient)
 
 	return router
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -44,6 +45,16 @@ func (f *fakeProfileClient) UpdateMe(_ context.Context, claims auth.Claims, _ pr
 		return profile.Me{}, f.updateMeErr
 	}
 	return f.updateMeResponse, nil
+}
+
+func (f *fakeProfileClient) GetAvatar(_ context.Context, claims auth.Claims) (profile.AvatarResponse, error) {
+	f.lastClaims = claims
+	return profile.AvatarResponse{}, errors.New("not implemented")
+}
+
+func (f *fakeProfileClient) UploadAvatar(_ context.Context, claims auth.Claims, _ string, _ io.Reader) (profile.Me, error) {
+	f.lastClaims = claims
+	return profile.Me{}, errors.New("not implemented")
 }
 
 func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
@@ -358,7 +369,14 @@ func TestGetMeWithValidSession(t *testing.T) {
 	oidcServer := newFakeOIDCServer(t)
 	defer oidcServer.Close()
 
-	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{ID: "user-123", Email: "user@example.com", DisplayName: "Sahaj"}}
+	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{
+		ID:          "user-123",
+		Email:       "user@example.com",
+		DisplayName: "Sahaj",
+		FirstName:   "Sahaj",
+		LastName:    "Antony",
+		Nickname:    "sahaj",
+	}}
 	deps := baseDeps(fakeClient, oidcServer.URL)
 	router := NewRouter(deps)
 	sess := createTestSession(t, deps.SessionManager)
@@ -381,6 +399,15 @@ func TestGetMeWithValidSession(t *testing.T) {
 	if resp["isAuthenticated"] != true {
 		t.Fatalf("expected isAuthenticated=true, got %v", resp["isAuthenticated"])
 	}
+	if resp["firstName"] != "Sahaj" {
+		t.Fatalf("expected firstName from zitadel userinfo, got %v", resp["firstName"])
+	}
+	if resp["lastName"] != "Antony" {
+		t.Fatalf("expected lastName from zitadel userinfo, got %v", resp["lastName"])
+	}
+	if resp["nickname"] != "sahaj" {
+		t.Fatalf("expected nickname from zitadel userinfo, got %v", resp["nickname"])
+	}
 }
 
 func TestPatchRequiresCSRF(t *testing.T) {
@@ -391,7 +418,7 @@ func TestPatchRequiresCSRF(t *testing.T) {
 	router := NewRouter(deps)
 	sess := createTestSession(t, deps.SessionManager)
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"displayName":"A"}`))
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"firstName":"Akhil","lastName":"Sajan","displayName":"Akhil Sajan","username":"user@example.com","gender":"male","language":"en","nickname":"akhxl"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
 	req.AddCookie(&http.Cookie{Name: "csrf", Value: "wrong"})
@@ -412,7 +439,7 @@ func TestPatchWithCSRF(t *testing.T) {
 	router := NewRouter(deps)
 	sess := createTestSession(t, deps.SessionManager)
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"displayName":"A"}`))
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"firstName":"Akhil","lastName":"Sajan","displayName":"Akhil Sajan","username":"user@example.com","gender":"male","language":"en","nickname":"akhxl"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
 	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
@@ -559,7 +586,33 @@ func newFakeOIDCServer(t *testing.T) *httptest.Server {
 				"expires_in":    3600,
 				"scope":         "openid profile email",
 			})
+		case "/oidc/v1/userinfo":
+			if got := r.Header.Get("Authorization"); got != "Bearer access-token" {
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "unauthorized", "message": "missing bearer"})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sub":                "user-123",
+				"email":              "user@example.com",
+				"name":               "Sahaj Profile",
+				"given_name":         "Sahaj",
+				"family_name":        "Antony",
+				"nickname":           "sahaj",
+				"gender":             "male",
+				"locale":             "en",
+				"preferred_username": "sahaj@example.com",
+			})
 		default:
+			if r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/v2/users/") {
+				if got := r.Header.Get("Authorization"); got != "Bearer test-pat" {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+				_ = json.NewEncoder(w).Encode(map[string]any{})
+				return
+			}
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
