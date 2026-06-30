@@ -74,9 +74,6 @@ dev-backends: check-env
 dev-frontends:
 	@node run-frontends.js
 
-dev-frontends:
-	@node run-frontends.js
-
 test-profile:
 	@cd backends/profile-service; \
 	go test ./...
