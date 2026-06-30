@@ -48,7 +48,7 @@ func LoadFromEnv() (Config, error) {
 		OIDCPrivateKeyID:          strings.TrimSpace(os.Getenv("OIDC_PRIVATE_KEY_ID")),
 		OIDCRedirectURL:           strings.TrimSpace(os.Getenv("OIDC_REDIRECT_URL")),
 		OIDCPostLogoutRedirectURL: strings.TrimSpace(os.Getenv("OIDC_POST_LOGOUT_REDIRECT_URL")),
-		OIDCScope:                 getOrDefault("OIDC_SCOPE", "openid profile email"),
+		OIDCScope:                 getOrDefault("OIDC_SCOPE", "openid profile email offline_access urn:zitadel:iam:org:project:id:zitadel:aud"),
 		OIDCStateSigningSecret:    strings.TrimSpace(os.Getenv("OIDC_STATE_SIGNING_SECRET")),
 		ProfileServiceBaseURL:     strings.TrimSpace(os.Getenv("PROFILE_SERVICE_BASE_URL")),
 		ProfileServiceAudience:    getOrDefault("PROFILE_SERVICE_AUDIENCE", "profile-service"),

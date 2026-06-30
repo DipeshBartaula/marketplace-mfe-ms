@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -25,6 +26,8 @@ const (
 	pkceCookieName               = "pkce"
 	TokenAuthMethodSecretPost    = "client_secret_post"
 	TokenAuthMethodPrivateKeyJWT = "private_key_jwt"
+	// Required for ZITADEL Assets API (profile photo upload/download).
+	ZitadelAPIAudienceScope = "urn:zitadel:iam:org:project:id:zitadel:aud"
 )
 
 type Client struct {
@@ -61,7 +64,13 @@ type UserInfo struct {
 	Subject           string `json:"sub"`
 	Email             string `json:"email,omitempty"`
 	Name              string `json:"name,omitempty"`
+	GivenName         string `json:"given_name,omitempty"`
+	FamilyName        string `json:"family_name,omitempty"`
+	Nickname          string `json:"nickname,omitempty"`
+	Gender            string `json:"gender,omitempty"`
+	Locale            string `json:"locale,omitempty"`
 	PreferredUsername string `json:"preferred_username,omitempty"`
+	Picture           string `json:"picture,omitempty"`
 }
 
 type tokenResponse struct {
@@ -204,6 +213,9 @@ func (c *Client) Refresh(ctx context.Context, refreshToken string) (TokenSet, er
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", refreshToken)
+	if scope := strings.TrimSpace(c.scope); scope != "" {
+		form.Set("scope", scope)
+	}
 	if err := c.applyClientAuth(form); err != nil {
 		return TokenSet{}, err
 	}
@@ -263,17 +275,29 @@ func (c *Client) FetchUserInfo(ctx context.Context, accessToken string) (UserInf
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 
-	info, err := httpx.DoJSON[UserInfo](c.httpClient, req, nil)
+	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return UserInfo{}, fmt.Errorf("userinfo request failed: %w", err)
 	}
-	if strings.TrimSpace(info.Subject) == "" {
-		return UserInfo{}, fmt.Errorf("userinfo response missing sub")
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return UserInfo{}, fmt.Errorf("read userinfo response: %w", err)
 	}
-	info.Subject = strings.TrimSpace(info.Subject)
-	info.Email = strings.TrimSpace(info.Email)
-	info.Name = strings.TrimSpace(info.Name)
-	info.PreferredUsername = strings.TrimSpace(info.PreferredUsername)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return UserInfo{}, fmt.Errorf("userinfo request failed: status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+
+	var raw map[string]any
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return UserInfo{}, fmt.Errorf("decode userinfo response: %w", err)
+	}
+
+	info, err := parseUserInfoClaims(raw)
+	if err != nil {
+		return UserInfo{}, err
+	}
 	return info, nil
 }
 

@@ -1,5 +1,6 @@
 import { registerMicroApps, start } from 'qiankun'
 import { watch } from 'vue'
+import { fetchAvatarBlobUrl } from './auth/bff'
 import { useAuth } from './composables/useAuth'
 
 let qiankunRegistered = false
@@ -14,11 +15,20 @@ function notifyAuthListeners() {
 }
 
 function getAuthSnapshot() {
+  const user = shellAuth.state.user
   return {
     isAuthenticated: shellAuth.state.isAuthenticated,
     isLoading: shellAuth.state.isLoading,
     displayName: shellAuth.displayName.value,
     email: shellAuth.email.value,
+    username: user?.username ?? '',
+    firstName: user?.firstName ?? '',
+    lastName: user?.lastName ?? '',
+    nickname: user?.nickname ?? '',
+    gender: user?.gender ?? '',
+    language: user?.language ?? '',
+    avatarUrl: user?.avatarUrl ?? '',
+    avatarPreviewUrl: shellAuth.avatarPreviewUrl.value ?? '',
   }
 }
 
@@ -29,6 +39,15 @@ function registerApps() {
       shellAuth.state.isLoading,
       shellAuth.displayName.value,
       shellAuth.email.value,
+      shellAuth.state.user?.username,
+      shellAuth.email.value,
+      shellAuth.state.user?.firstName,
+      shellAuth.state.user?.lastName,
+      shellAuth.state.user?.nickname,
+      shellAuth.state.user?.gender,
+      shellAuth.state.user?.language,
+      shellAuth.state.user?.avatarUrl,
+      shellAuth.avatarPreviewUrl.value,
     ],
     notifyAuthListeners,
   )
@@ -69,6 +88,9 @@ function registerApps() {
         basePath: '/account',
         getAuthSnapshot,
         login: () => shellAuth.login(),
+        saveProfile: (payload: Parameters<typeof shellAuth.saveProfile>[0], avatarFile?: File | null) =>
+          shellAuth.saveProfile(payload, avatarFile),
+        loadAvatar: (avatarUrl: string) => fetchAvatarBlobUrl(avatarUrl),
         subscribeToAuthChanges: (listener: () => void) => {
           authListeners.add(listener)
           return () => {

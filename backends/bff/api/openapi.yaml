@@ -137,7 +137,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Me'
+                $ref: '#/components/schemas/AccountMeResponse'
         '400':
           description: Invalid request
           content:
@@ -158,6 +158,72 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '502':
           description: Downstream profile service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/account/me/avatar:
+    get:
+      summary: Get authenticated user profile photo
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Profile photo bytes
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Profile photo not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Upload authenticated user profile photo
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Updated profile snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountMeResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: CSRF validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Avatar upload failed
           content:
             application/json:
               schema:
@@ -189,12 +255,26 @@ components:
           type: boolean
         userId:
           type: string
+        username:
+          type: string
         email:
           type: string
           format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+        nickname:
+          type: string
         displayName:
           type: string
+        gender:
+          type: string
+        language:
+          type: string
         scope:
+          type: string
+        avatarUrl:
           type: string
     Me:
       type: object
@@ -210,7 +290,19 @@ components:
     UpdateMeRequest:
       type: object
       properties:
+        username:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        nickname:
+          type: string
         displayName:
+          type: string
+        gender:
+          type: string
+        language:
           type: string
     LogoutResponse:
       type: object
