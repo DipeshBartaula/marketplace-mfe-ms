@@ -158,7 +158,7 @@ export default function AddEditListing({ shellProps }: { shellProps?: ShellProps
     try {
       if (isEditMode && id) {
         const updatedListing = await listingService.updateListing(id, data)
-        navigate(`/${updatedListing.id}`)
+        navigate(`/listing/${updatedListing.id}`)
         return
       }
 
