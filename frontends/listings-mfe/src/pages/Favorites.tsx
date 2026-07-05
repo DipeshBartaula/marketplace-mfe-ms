@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Heart } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button, Card } from "../components/ui";
 import { favoritesService } from "../services/favoritesService";
 import { ListingPreview } from "../types/listing";
@@ -66,48 +66,52 @@ export default function Favorites({ shellProps }: { shellProps?: ShellProps }) {
           {favorites.map((listing) => (
             <Card
               key={listing.id}
-              className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all"
+              className="cursor-pointer rounded-3xl border border-border bg-card/80 hover:bg-card/90 hover:shadow-xl transition-all"
             >
-              <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:gap-6">
+              <div className="flex flex-col md:flex-row md:items-center gap-6 p-6">
                 <div
-                  className="flex flex-col md:flex-row md:items-center gap-4 cursor-pointer flex-1"
+                  className="flex flex-col md:flex-row md:items-center gap-6 flex-1"
                   onClick={() =>
                     navigate(`/listing/${listing.id}`, { replace: true })
                   }
                 >
-                  <img
-                    src={listing.image}
-                    alt={listing.title}
-                    className="h-28 w-full rounded-3xl object-cover md:h-32 md:w-40"
-                  />
+                  <div className="overflow-hidden rounded-3xl w-full md:w-40 h-32 bg-muted">
+                    <img
+                      src={listing.image}
+                      alt={listing.title}
+                      className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                    />
+                  </div>
 
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                       {listing.category}
                     </p>
+
                     <h2 className="truncate text-xl font-semibold text-foreground">
                       {listing.title}
                     </h2>
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
+
+                    <p className="text-sm leading-6 text-muted-foreground">
                       {listing.material}
+                    </p>
+
+                    <p className="text-lg font-semibold text-foreground">
+                      ${listing.price}
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-col gap-2 self-start md:self-stretch">
-                  <span className="text-lg font-semibold text-foreground">
-                    ${listing.price}
-                  </span>
+
+                <div className="flex flex-col gap-2 self-center">
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button
-                        variant="outline"
+                        variant="destructive"
                         size="sm"
-                        className="w-full justify-center"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                        }}
+                        className="w-full justify-center rounded-lg cursor-pointer"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        Remove from Favorites
+                        <Trash2 className="mr-2" /> Remove from favorites
                       </Button>
                     </AlertDialogTrigger>
 
@@ -129,7 +133,8 @@ export default function Favorites({ shellProps }: { shellProps?: ShellProps }) {
                           onClick={async (e) => {
                             e.stopPropagation();
                             await favoritesService.remove(listing.id);
-                            const nextFavorites = await favoritesService.getAll();
+                            const nextFavorites =
+                              await favoritesService.getAll();
                             setFavorites(nextFavorites);
                           }}
                         >

@@ -149,7 +149,7 @@ function toggleThemeMode() {
           </div>
           <div class="space-y-1 p-2">
             <Button size="sm" variant="ghost"
-              class="w-full justify-start rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
+              class="w-full justify-start rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-accent/10"
               @click="goToMyListings">
               My listings
             </Button>
