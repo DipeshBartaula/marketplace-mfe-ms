@@ -55,7 +55,7 @@ function handlePhotoSelected(event: Event) {
 </script>
 
 <template>
-  <section class="mx-auto max-w-2xl rounded-xl border border-border bg-card p-6 shadow-sm">
+  <section class="mx-auto max-w-2xl rounded-xl border border-border p-6 shadow-sm bg-card text-foreground">
     <h1 class="text-lg font-semibold text-foreground">Profile</h1>
     <p class="mt-1 text-sm text-muted-foreground">Update your photo and account details.</p>
 
@@ -69,103 +69,71 @@ function handlePhotoSelected(event: Event) {
     <div v-else class="mt-6 space-y-6">
       <div class="flex items-start gap-4">
         <div class="shrink-0">
-          <label class="text-sm font-medium text-card-foreground">Photo</label>
-          <button
-            type="button"
-            aria-label="Upload profile photo"
-            class="group relative mt-1 flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-emerald-600 text-lg font-semibold text-white"
-            @click="openPhotoPicker"
-          >
-            <img
-              v-if="avatarPreviewUrl"
-              :src="avatarPreviewUrl"
-              alt=""
-              class="h-full w-full object-cover"
-            />
-            <span v-else aria-hidden="true">{{ initials }}</span>
-            <span
-              class="absolute inset-0 flex items-center justify-center bg-black/45 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100"
-            >
-              Upload
-            </span>
-          </button>
-          <input
-            ref="photoInput"
-            type="file"
-            accept="image/*"
-            class="hidden"
-            @change="handlePhotoSelected"
-          />
-          <p class="mt-1.5 max-w-[4.5rem] text-xs leading-snug text-muted-foreground">JPG or PNG, max 500 KB</p>
-        </div>
+          <label class="text-sm font-medium text-card-foreground">Profile Picture</label>
+          <div class="flex flex-row gap-6">
+            <div>
+              <button type="button" aria-label="Upload profile photo"
+                class="group relative mt-1 flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-card border border-amber-900 text-lg font-semibold text-foreground"
+                @click="openPhotoPicker">
+                <img v-if="avatarPreviewUrl" :src="avatarPreviewUrl" alt="" class="h-full w-full object-cover" />
+                <span v-else aria-hidden="true">{{ initials }}</span>
+                <span
+                  class="absolute inset-0 flex items-center justify-center bg-black/45 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  Upload
+                </span>
+              </button>
+              <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoSelected" />
+            </div>
+            <p class="mt-1.5 leading-snug text-muted-foreground content-center text-sm">JPG or PNG, max 500 KB</p>
 
-        <div class="min-w-0 flex-1 space-y-4">
-          <div>
-            <label class="text-sm font-medium text-card-foreground">Username</label>
-            <input
-              v-model="form.username"
-              type="text"
-              autocomplete="username"
-              class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground"
-            />
           </div>
-          <div>
-            <label class="text-sm font-medium text-card-foreground">Email</label>
-            <input
-              :value="authState.email"
-              type="email"
-              readonly
-              class="mt-1 w-full cursor-not-allowed rounded-md border border-input bg-muted px-3 py-2 text-sm text-muted-foreground"
-            />
-          </div>
+
         </div>
       </div>
 
-      <div class="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label class="text-sm font-medium text-card-foreground">First name</label>
-          <input
-            v-model="form.firstName"
-            type="text"
-            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground"
-          />
-        </div>
-        <div>
-          <label class="text-sm font-medium text-card-foreground">Last name</label>
-          <input
-            v-model="form.lastName"
-            type="text"
-            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground"
-          />
+      <div class="grid gap-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="text-sm font-medium text-card-foreground">First name</label>
+            <input v-model="form.firstName" type="text"
+              class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground" />
+          </div>
+          <div>
+            <label class="text-sm font-medium text-card-foreground">Last name</label>
+            <input v-model="form.lastName" type="text"
+              class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground" />
+          </div>
+          <div>
+            <label class="text-sm font-medium text-card-foreground">Username</label>
+            <input v-model="form.username" type="text" autocomplete="username"
+              class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground" />
+          </div>
+          <div>
+            <label class="text-sm font-medium text-card-foreground">Email</label>
+            <input :value="authState.email" type="email" readonly
+              class="mt-1 w-full cursor-not-allowed rounded-md border border-input bg-muted px-3 py-2 text-sm text-muted-foreground" />
+          </div>
         </div>
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
           <label class="text-sm font-medium text-card-foreground">Nickname</label>
-          <input
-            v-model="form.nickname"
-            type="text"
-            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground"
-          />
+          <input v-model="form.nickname" type="text"
+            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground" />
         </div>
         <div>
           <label class="text-sm font-medium text-card-foreground">Display name</label>
-          <input
-            v-model="form.displayName"
-            type="text"
-            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground"
-          />
+          <input v-model="form.displayName" type="text"
+            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground" />
         </div>
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
           <label class="text-sm font-medium text-card-foreground">Gender</label>
-          <select
-            v-model="form.gender"
-            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground"
-          >
+          <select v-model="form.gender"
+            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground">
             <option value="">Select gender</option>
             <option value="male">Male</option>
             <option value="female">Female</option>
@@ -174,10 +142,8 @@ function handlePhotoSelected(event: Event) {
         </div>
         <div>
           <label class="text-sm font-medium text-card-foreground">Language</label>
-          <select
-            v-model="form.language"
-            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground"
-          >
+          <select v-model="form.language"
+            class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-card-foreground">
             <option value="">Select language</option>
             <option value="en">English</option>
             <option value="de">German</option>
@@ -189,7 +155,8 @@ function handlePhotoSelected(event: Event) {
       <p v-if="authState.error" class="text-sm text-destructive">{{ authState.error }}</p>
 
       <div class="flex items-center justify-between gap-3">
-        <button type="button" class="inline-flex items-center text-sm text-primary hover:underline" @click="goToListings">
+        <button type="button" class="inline-flex items-center text-sm text-primary hover:underline"
+          @click="goToListings">
           Back to home
         </button>
         <Button :disabled="!canSave || authState.isSaving" @click="handleSave">
