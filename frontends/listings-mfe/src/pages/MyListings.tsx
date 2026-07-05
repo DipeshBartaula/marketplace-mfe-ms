@@ -240,7 +240,7 @@ export default function MyListings({
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Trash2 className="mr-2" />
-                          {listing.status === "sold" ? "Sold" : "Delete"}
+                          {listing.status === "sold" ? "Sold" : "Mark as Sold"}
                         </Button>
                       </AlertDialogTrigger>
 
