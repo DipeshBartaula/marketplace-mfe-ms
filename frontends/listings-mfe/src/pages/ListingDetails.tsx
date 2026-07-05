@@ -224,7 +224,11 @@ export default function ListingDetails({
               <div className="flex justify-between items-center py-2 border-b border-border/50">
                 <span className="text-muted-foreground">Listed</span>
                 <span className="font-medium text-foreground">
-                  {listing.listedDate}
+                  {new Date(listing.listedDate).toLocaleDateString("de-DE")}{" "}
+                  {new Date(listing.listedDate).toLocaleTimeString("de-DE", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </span>
               </div>
             </div>
@@ -233,7 +237,7 @@ export default function ListingDetails({
               <Button
                 type="button"
                 size="lg"
-                className="w-full text-base h-12 bg-[#8C2323] hover:bg-[#701c1c] text-white border-transparent disabled:bg-muted disabled:text-muted-foreground"
+                className="w-full text-base h-12 bg-[#8C2323] hover:bg-[#701c1c] text-white border-transparent disabled:bg-muted disabled:text-muted-foreground cursor-pointer"
                 disabled={isSold}
                 onClick={() => {
                   if (!listing) return;
@@ -251,7 +255,7 @@ export default function ListingDetails({
                 type="button"
                 variant={isSaved ? "destructive" : "outline"}
                 size="lg"
-                className="w-full text-base h-12 text-primary hover:text-primary hover:bg-primary/5 border-primary/20"
+                className="w-full text-base h-12 text-primary hover:text-primary hover:bg-primary/5 border-primary/20 cursor-pointer"
                 disabled={isSold}
                 onClick={async () => {
                   if (!listing) return;
@@ -308,8 +312,7 @@ export default function ListingDetails({
 
                 <div>
                   <h3 className="font-medium text-foreground">
-                    {listing.seller.first_name}{" "}
-                    {listing.seller.last_name}
+                    {listing.seller.first_name} {listing.seller.last_name}
                   </h3>
 
                   <div className="flex items-center text-sm text-muted-foreground mt-0.5">

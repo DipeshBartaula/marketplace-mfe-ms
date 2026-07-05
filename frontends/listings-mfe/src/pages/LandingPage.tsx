@@ -187,7 +187,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                 </h1>
                 <h6 className="font-body-lg text-sm md:text-base text-foreground tracking-[0.15em]">
                   Curated second-hand artifacts, vintage decor, and timeless
-                  pieces. RelicMarket connects discerning collectors with
+                  pieces. 2ndMarket connects discerning collectors with
                   sustainable treasures.
                 </h6>
               </div>
@@ -271,7 +271,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                     value={searchTerm}
                     onChange={handleSearchChange}
                     placeholder="Search listings, materials, or collections"
-                    className="pl-10"
+                    className="px-10"
                   />
                 </div>
               </div>

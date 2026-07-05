@@ -61,52 +61,60 @@ export default function SellerProfile({
   return (
     <main className="min-h-screen bg-background text-foreground">
       <div className="mb-8 space-y-6 pb-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                className="text-muted-foreground hover:text-foreground flex items-center gap-2"
-                onClick={() => navigate(-1)}
-              >
-                <ArrowLeft className="w-4 h-4" /> Back
-              </button>
+        <div className="flex flex-col gap-8 sm:flex-row sm:items-center sm:justify-between px-2">
+          <div className="flex items-center gap-6">
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground flex items-center gap-2"
+              onClick={() => navigate(-1)}
+            >
+              <ArrowLeft className="w-4 h-4" /> Back
+            </button>
 
-              <div className="w-16 h-16 rounded-full overflow-hidden border border-border bg-muted">
-                <div className="w-full h-full flex items-center justify-center bg-muted text-xl font-semibold">
+            <div className="flex items-center gap-4">
+              <div className="w-20 h-20 rounded-full overflow-hidden border border-border bg-muted">
+                <div className="w-full h-full flex items-center justify-center text-2xl font-semibold">
                   {seller.first_name.charAt(0).toUpperCase()}
                 </div>
               </div>
-            </div>
 
-            <div>
-              <h1 className="text-3xl font-bold">{fullName}</h1>
+              <div>
+                <h1 className="text-3xl font-bold">{fullName}</h1>
 
-              <div className="mt-2 text-sm text-muted-foreground space-y-1">
-                <p>Email: {seller.email}</p>
-                <p>Phone: {seller.phone}</p>
+                <div className="mt-2 text-sm text-muted-foreground space-y-1">
+                  <p>{seller.email}</p>
+                  {seller.phone && <p>{seller.phone}</p>}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="grid gap-3 sm:text-right text-sm text-muted-foreground">
-            <div>
-              <p className="text-2xl font-semibold text-foreground">
+          <div className="grid grid-cols-3 gap-4">
+            <div className="rounded-xl bg-card/50 px-4 py-3">
+              <p className="text-xl font-semibold text-foreground">
                 {seller.rating?.toFixed(1)}
               </p>
-              <p>Rating</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                Rating
+              </p>
             </div>
-            <div>
-              <p className="text-2xl font-semibold text-foreground">
+
+            <div className="rounded-xl bg-card/50 px-4 py-3">
+              <p className="text-xl font-semibold text-foreground">
                 {seller.reviewsCount}
               </p>
-              <p>Reviews</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                Reviews
+              </p>
             </div>
-            <div>
-              <p className="text-2xl font-semibold text-foreground">
+
+            <div className="rounded-xl bg-card/50 px-4 py-3">
+              <p className="text-xl font-semibold text-foreground">
                 {seller.followers}
               </p>
-              <p>Followers</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                Followers
+              </p>
             </div>
           </div>
         </div>
@@ -150,7 +158,7 @@ export default function SellerProfile({
             </p>
           </div>
 
-          <Button variant="outline" size="sm" onClick={() => navigate("/")}>
+          <Button variant="outline" size="sm" onClick={() => navigate("/")} className="cursor-pointer">
             Browse Listings
           </Button>
         </div>
@@ -167,7 +175,7 @@ export default function SellerProfile({
                 className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all"
                 onClick={() => navigate(`/listing/${listing.id}`)}
               >
-                <div className="overflow-hidden rounded-3xl bg-muted">
+                <div className="overflow-hidden bg-muted">
                   <img
                     src={listing.image}
                     alt={listing.title}
