@@ -186,8 +186,8 @@ export default function MyListings({
                       <span
                         className={
                           listing.status === "sold"
-                            ? "inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-red-800"
-                            : "inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800"
+                            ? "inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-red-800 w-max"
+                            : "inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800 w-max"
                         }
                       >
                         {listing.status === "sold" ? "Sold" : "Available"}
@@ -198,8 +198,6 @@ export default function MyListings({
                       <span>{listing.location}</span>
                       <span>•</span>
                       <span>{listing.condition}</span>
-                      <span>•</span>
-                      <span>{listing.listedDate}</span>
                     </div>
                   </div>
 
@@ -280,7 +278,12 @@ export default function MyListings({
                   <span className="font-semibold text-foreground">
                     €{listing.price}
                   </span>{" "}
-                  · Listed {listing.listedDate}
+                  · Listed{" "}
+                  {new Date(listing.listedDate).toLocaleDateString("de-DE")}{" "}
+                  {new Date(listing.listedDate).toLocaleTimeString("de-DE", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </div>
               </Card>
             ))}
