@@ -2,6 +2,8 @@
 
 This project is a modern, scalable marketplace application built using a Microfrontends (React) architecture on the frontend and Microservices (Go & Python) on the backend. The backend services are containerized using Docker, while the frontend is orchestrated via a Node server.
 
+---
+
 ## 1. Prerequisites
 
 Before starting, ensure you have the following installed on your machine:
@@ -11,19 +13,67 @@ Before starting, ensure you have the following installed on your machine:
 - **Docker Engine & Docker Compose** (for Redis and containerized backends)
 - **ZITADEL Account** (for authentication and identity management)
 
+---
+
 ## 2. Cloning the Repository
 
+First, clone the codebase and enter the root directory:
 ```bash
 git clone <your-repository-url>
 cd microfrontends-and-microservices
 ```
 
-## 3. ZITADEL Setup (Identity Provider)
+---
 
-This application uses ZITADEL for user authentication (via the BFF) and identity management (via Machine Users). 
+## 3. Environment Setup (First Steps)
 
-### Step A: Create the OIDC Application (For User Logins)
+Before we can run any code, we must set up the environment variables (`.env` files) for all backend microservices.
+
+### Step 3.1: Copy Template Files
+First, duplicate the provided `.env.example` templates into your actual `.env` files. Run these commands from the root of the project:
+
+```bash
+cp backends/profile-service/.env.example backends/profile-service/.env
+cp backends/bff/.env.example backends/bff/.env
+cp backends/chat-service/.env.example backends/chat-service/.env
+cp backends/listing-service/.env.example backends/listing-service/.env
+```
+
+Now you have four empty `.env` files that need to be populated. The rest of this guide will explain exactly what values to generate and which `.env` files to paste them into.
+
+### Step 3.2: Generate Internal Security Secrets
+You need to generate two distinct, strong random secrets for internal security. Run this command twice in your terminal to generate two different 48-character strings:
+```bash
+openssl rand -base64 48 | tr '+/' '-_' | tr -d '\n'
+```
+
+* **Secret 1 (State Signing):** 
+  - Paste this into **`backends/bff/.env`** as the value for `OIDC_STATE_SIGNING_SECRET`.
+* **Secret 2 (Internal JWT):** 
+  - This secret **MUST** be identical across four different services. Paste the exact same string into:
+    - **`backends/bff/.env`** (as `INTERNAL_JWT_SECRET`)
+    - **`backends/profile-service/.env`** (as `INTERNAL_JWT_SECRET`)
+    - **`backends/chat-service/.env`** (as `INTERNAL_JWT_SECRET`)
+    - **`backends/listing-service/.env`** (as `INTERNAL_JWT_SECRET`)
+
+---
+
+## 4. ZITADEL Setup (Identity Provider)
+
+This application uses ZITADEL for user authentication (via the BFF) and identity management. We need to create an App for logins, and a Machine User for backend tasks.
+
+### Step 4.1: Configure the ZITADEL Issuer URL
+Find your **Issuer URL** (the base domain of your Zitadel instance, e.g., `https://<your-instance-name>.zitadel.cloud` or your custom domain).
+
+![ZITADEL Issuer URL](docsimages/ss1.png)
+
+- Paste this URL into **`backends/bff/.env`** as `OIDC_ISSUER_URL`.
+- Paste this URL into **`backends/profile-service/.env`** as `OIDC_ISSUER_URL`.
+- Paste this URL into **`backends/listing-service/.env`** as `ZITADEL_ISSUER_URL`.
+
+### Step 4.2: Create the OIDC Application (For User Logins)
 1. Log in to the ZITADEL Console and navigate to your project.
+![ZITADEL new project](docsimages/ss2.png)
 2. Create a new Application with the following settings:
    - **Type:** `Web`
    - **Response Type:** `Code`
@@ -33,59 +83,41 @@ This application uses ZITADEL for user authentication (via the BFF) and identity
    - **Redirect URI:** `http://localhost:8080/auth/callback`
    - **Post logout redirect URI:** `http://localhost:7000/`
 3. Save the application.
-4. Go to the **KEYS** section of the newly created app:
-   - Create a new key.
-   - Download or copy the private key (you will need the exact format, including `BEGIN` and `END` headers, formatted with `\n` escapes for your `.env`).
-   - Copy the **Client ID** and the **Key ID**.
+4. Go to the **KEYS** section of the newly created app and create a new key.
+5. Download or copy the private key details and distribute them as follows:
+   - Copy the **Client ID** and paste it into **`backends/bff/.env`** as `OIDC_CLIENT_ID`.
+   - Copy the **Key ID** and paste it into **`backends/bff/.env`** as `OIDC_PRIVATE_KEY_ID`.
+   - Copy the **Private Key text** (including the `BEGIN` and `END` headers, formatted on a single line with `\n` escapes) and paste it into **`backends/bff/.env`** as `OIDC_PRIVATE_KEY`.
+![ZITADEL OIDC App keys](docsimages/ss3.png)
 
-### Step B: Create a Machine User (Service Account)
-To allow backend services (like `listing-service`) to interact directly with Zitadel's Management and Auth APIs, we need a Machine User (Service Account) with the correct permissions.
+### Step 4.3: Create a Machine User (For Backend Admin Tasks)
+To allow the backend `listing-service` to interact directly with Zitadel's Management APIs, we need a Machine User (Service Account).
 
-**1. Create a Machine User**
-1. Log in to the Zitadel Console.
-2. Go to **Users** -> **Service Accounts**.
-3. Click **New** and create a new User (enter user name and name of your choice).
-4. Choose an access token type of **Bearer**.
+1. In the Zitadel Console, go to **Users** -> **Service Accounts**.
+2. Click **New** and create a new User (enter user name and name of your choice).
+3. Choose an access token type of **Bearer**.
+![ZITADEL Machine User](docsimages/ss4.png)
+4. Navigate to your **Organization** overview page.
+5. Locate and click the **Add an Administrator** button (this is often a `+` icon near the top right of the organization details).
+6. In the modal that appears, select the Service Account you just created.
+7. Check the box for **Org Owner Viewer** to grant the necessary read-only access, then click **Add** to save.
+![ZITADEL machine user administrator](docsimages/ss5.png)
+8. Go back to **Users** -> **Machine Users** and click on your newly created Machine User.
+9. Scroll down to the **Personal Access Tokens** tab and click **New**.
+10. Give it an expiration date if desired, and click Save/Generate.
+11. **Copy the generated PAT immediately!** 
+    - Paste this PAT into **`backends/listing-service/.env`** as `ZITADEL_MACHINE_TOKEN`.
+![ZITADEL Machine User PAT](docsimages/ss6.png)
 
-**2. Assign Organization Roles**
-The Machine User needs administrative privileges to read user details from the directory.
-1. In the Zitadel Console, navigate to the **Organization** overview page.
-2. Locate and click the **Add an Administrator** button (this is often a `+` icon near the top right of the organization details).
-3. In the "Add an Administrator" modal that appears, select the Service Account you just created from the dropdown.
-4. Check the box for **Org Owner Viewer** to grant the necessary read-only access, then click **Add** to save the assignment.
+---
 
-**3. Generate the PAT**
-1. Go back to **Users** -> **Machine Users** and click on your newly created Machine User.
-2. Scroll down to or click on the **Personal Access Tokens** tab.
-3. Click **New** to generate a new PAT.
-4. Give it an expiration date if desired, and click Save/Generate.
-5. **Copy the generated token immediately!** You will not be able to see it again.
+## 5. Final Check: Environment Variables
 
-*(Take this copied token and add it to the `ZITADEL_MACHINE_TOKEN` variable in your `listing-service` environment file.)*
+At this point, you have filled in all the blanks. For reference, here is what your four files should look like when fully configured:
 
-## 4. Environment Configuration
+<details>
+<summary><b>Click to expand: backends/bff/.env</b></summary>
 
-You must set up `.env` files for each microservice. We provide `.env.example` files as templates.
-
-First, copy the examples:
-```bash
-cp backends/profile-service/.env.example backends/profile-service/.env
-cp backends/bff/.env.example backends/bff/.env
-cp backends/chat-service/.env.example backends/chat-service/.env
-cp backends/listing-service/.env.example backends/listing-service/.env
-```
-
-### Generating Internal Secrets
-You will need to generate strong random secrets for internal security. Run this command twice to generate two distinct secrets:
-```bash
-openssl rand -base64 48 | tr '+/' '-_' | tr -d '\n'
-```
-Use one for the `OIDC_STATE_SIGNING_SECRET` and the other for `INTERNAL_JWT_SECRET`.
-
-### Configuring the `.env` files
-
-#### `backends/bff/.env`
-Update with your ZITADEL App details and generated secrets:
 ```env
 PORT=8080
 OIDC_ISSUER_URL=https://<your-zitadel-domain>
@@ -114,9 +146,11 @@ INTERNAL_JWT_SECRET=<generated-secret-2>
 
 HTTP_CLIENT_TIMEOUT=5s
 ```
+</details>
 
-#### `backends/profile-service/.env`
-Ensure `INTERNAL_JWT_SECRET` matches the one in the BFF:
+<details>
+<summary><b>Click to expand: backends/profile-service/.env</b></summary>
+
 ```env
 PORT=8081
 AUTH_MODE=internal
@@ -125,9 +159,11 @@ INTERNAL_JWT_AUDIENCE=profile-service
 INTERNAL_JWT_SECRET=<generated-secret-2>
 OIDC_ISSUER_URL=https://<your-zitadel-domain>
 ```
+</details>
 
-#### `backends/listing-service/.env`
-Ensure `INTERNAL_JWT_SECRET` matches the BFF, and add your PAT:
+<details>
+<summary><b>Click to expand: backends/listing-service/.env</b></summary>
+
 ```env
 PORT=8000
 DATABASE_URL=sqlite:////app/data/listings.db
@@ -139,9 +175,11 @@ INTERNAL_JWT_SECRET=<generated-secret-2>
 ZITADEL_MACHINE_TOKEN=<your-service-account-pat>
 ZITADEL_ISSUER_URL=https://<your-zitadel-domain>
 ```
+</details>
 
-#### `backends/chat-service/.env`
-Ensure `INTERNAL_JWT_SECRET` matches the BFF:
+<details>
+<summary><b>Click to expand: backends/chat-service/.env</b></summary>
+
 ```env
 PORT=8082
 AUTH_MODE=internal
@@ -149,8 +187,11 @@ INTERNAL_JWT_SECRET=<generated-secret-2>
 ALLOWED_ORIGINS=http://localhost:7000,http://localhost:7001,http://localhost:7002,http://localhost:7003
 WS_ALLOW_ALL_ORIGINS=false
 ```
+</details>
 
-## 5. Installation & Running the Code
+---
+
+## 6. Installation & Running the Code
 
 ### Running Backends via Docker (Recommended)
 You can run all microservices and their dependencies (like Redis) effortlessly using Docker:
@@ -169,7 +210,9 @@ Start the Node.js server that orchestrates all the React Microfrontends:
 make dev-frontends
 ```
 
-## 6. Verification & Usage
+---
+
+## 7. Verification & Usage
 
 1. Open your browser and navigate to the **App Shell**: `http://localhost:7000`
 2. Click on **Login**. You should be redirected to your ZITADEL instance.
@@ -178,7 +221,9 @@ make dev-frontends
 5. Your application is now fully running and authenticated!
 6. Navigate to the **Account** page to test profile edits and avatar uploads. *(Note: ZITADEL enforces a strict 500 KB file size limit for profile photos).*
 
-## 7. Helpful Commands
+---
+
+## 8. Helpful Commands
 
 - **Run Backend Tests:** `make test-backends`
 - **Tear down Docker containers:** `make docker-backends-down`
