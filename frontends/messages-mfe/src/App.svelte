@@ -193,9 +193,15 @@
       ...hostSnapshot,
       activeConversationId: conversation.id,
     }
-    await loadListingState(conversation.listingId)
-    await loadMessages(conversation.id)
-    await acknowledgeRead(conversation.id)
+    
+    // Setting it true immediately prevents any rendering gaps
+    isLoadingMessages = true;
+
+    await Promise.all([
+      loadListingState(conversation.listingId),
+      loadMessages(conversation.id),
+      acknowledgeRead(conversation.id)
+    ])
   }
 
   function goBackToInbox() {
@@ -455,27 +461,29 @@
         {/if}
       </div>
 
-      {#if isListingSold}
-        <div class="sold-banner">
-          <span>Item is sold.</span>
-          <button class="ghost small" type="button" onclick={showInbox}>Back</button>
-        </div>
-      {:else}
-        <form
-          class="composer"
-          onsubmit={(event) => {
-            event.preventDefault()
-            void sendMessage()
-          }}
-        >
-          <textarea bind:value={composerText} rows="2" placeholder="Write a message..."></textarea>
-          <div class="composer-actions">
+      {#if !isLoadingMessages}
+        {#if isListingSold}
+          <div class="sold-banner">
+            <span>Item is sold.</span>
             <button class="ghost small" type="button" onclick={showInbox}>Back</button>
-            <button class="primary" type="submit" disabled={isSendingMessage || !composerText.trim()}>
-              {isSendingMessage ? 'Sending...' : 'Send'}
-            </button>
           </div>
-        </form>
+        {:else}
+          <form
+            class="composer"
+            onsubmit={(event) => {
+              event.preventDefault()
+              void sendMessage()
+            }}
+          >
+            <textarea bind:value={composerText} rows="2" placeholder="Write a message..."></textarea>
+            <div class="composer-actions">
+              <button class="ghost small" type="button" onclick={showInbox}>Back</button>
+              <button class="primary" type="submit" disabled={isSendingMessage || !composerText.trim()}>
+                {isSendingMessage ? 'Sending...' : 'Send'}
+              </button>
+            </div>
+          </form>
+        {/if}
       {/if}
     </div>
   {:else}
