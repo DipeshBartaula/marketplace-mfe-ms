@@ -62,6 +62,27 @@ openssl rand -base64 48 | tr '+/' '-_' | tr -d '\n'
 
 This application uses ZITADEL for user authentication (via the BFF) and identity management. We need to create an App for logins, and a Machine User for backend tasks.
 
+### Step 4.0: Setting up your ZITADEL
+
+1. After verifying your account with passkey or auth, you will see the initial instance creation screen.
+![Initial instance creation](docsimages/ss7.png)
+2. Go to your instance and click on the **manage** button of your newly created instance, which will launch a management console for that instance in a new tab.
+![Manage instance](docsimages/ss8.png)
+3. In the management console, go to the **Projects** tab and create a new project.
+![Create new project](docsimages/ss9.png)
+4. Create a new application in the project and set the type of application to **Web**.
+![Web application type](docsimages/ss10.png)
+5. Set the authentication type to **PKCE**.
+![PKCE auth type](docsimages/ss11.png)
+6. Set the **Redirect URI** to `http://localhost:8080/auth/callback` and the **Post logout redirect URI** to `http://localhost:7000/`. Make sure to turn **Development mode** on.
+![Redirect URIs and Development mode](docsimages/ss12.png)
+7. Review the overall settings and confirm the application creation.
+![Overall settings](docsimages/ss13.png)
+8. Once created, you will be shown the client credentials. Copy the **Client ID** and **Client Secret**.
+![Client credentials](docsimages/ss14.png)
+9. Finally, go to the project settings and allow the registration of new users.
+![Allow user registration](docsimages/ss15.png)
+
 ### Step 4.1: Configure the ZITADEL Issuer URL
 Find your **Issuer URL** (the base domain of your Zitadel instance, e.g., `https://<your-instance-name>.zitadel.cloud` or your custom domain).
 
@@ -71,20 +92,9 @@ Find your **Issuer URL** (the base domain of your Zitadel instance, e.g., `https
 - Paste this URL into **`backends/profile-service/.env`** as `OIDC_ISSUER_URL`.
 - Paste this URL into **`backends/listing-service/.env`** as `ZITADEL_ISSUER_URL`.
 
-### Step 4.2: Create the OIDC Application (For User Logins)
-1. Log in to the ZITADEL Console and navigate to your project.
-![ZITADEL new project](docsimages/ss2.png)
-2. Create a new Application with the following settings:
-   - **Type:** `Web`
-   - **Response Type:** `Code`
-   - **Grant Type:** `Authorization Code`
-   - **Authentication Method:** `Private Key JWT`
-   - **PKCE:** enabled
-   - **Redirect URI:** `http://localhost:8080/auth/callback`
-   - **Post logout redirect URI:** `http://localhost:7000/`
-3. Save the application.
-4. Go to the **KEYS** section of the newly created app and create a new key.
-5. Download or copy the private key details and distribute them as follows:
+### Step 4.2: Adding Client ID and Keys
+1. In the Newly created app change the OIDC to **Private JWT Keys**
+2. Create new key and copy the following details and distribute them as follows:
    - Copy the **Client ID** and paste it into **`backends/bff/.env`** as `OIDC_CLIENT_ID`.
    - Copy the **Key ID** and paste it into **`backends/bff/.env`** as `OIDC_PRIVATE_KEY_ID`.
    - Copy the **Private Key text** (including the `BEGIN` and `END` headers, formatted on a single line with `\n` escapes) and paste it into **`backends/bff/.env`** as `OIDC_PRIVATE_KEY`.
