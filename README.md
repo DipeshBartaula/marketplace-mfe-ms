@@ -1,6 +1,6 @@
 # Microfrontends & Microservices Marketplace Application
 
-This project is a modern, scalable marketplace application built using a Microfrontends (React) architecture on the frontend and Microservices (Go & Python) on the backend. The backend services are containerized using Docker, while the frontend is orchestrated via a Node server.
+This project is a modern, scalable marketplace application built using a Microfrontends (React, Vue and Svelte) architecture on the frontend and Microservices (Go & Python) on the backend. The backend services are containerized using Docker, while the frontend is orchestrated via a Node server.
 
 ---
 
@@ -78,7 +78,7 @@ This application uses ZITADEL for user authentication (via the BFF) and identity
 ![Redirect URIs and Development mode](docsimages/ss12.png)
 7. Review the overall settings and confirm the application creation.
 ![Overall settings](docsimages/ss13.png)
-8. Once created, you will be shown the client credentials. Copy the **Client ID** and **Client Secret**.
+8. Once created, you will be shown the client credentials. Copy the **Client ID**.
 ![Client credentials](docsimages/ss14.png)
 9. Finally, go to the project settings and allow the registration of new users.
 ![Allow user registration](docsimages/ss15.png)
@@ -93,11 +93,13 @@ Find your **Issuer URL** (the base domain of your Zitadel instance, e.g., `https
 - Paste this URL into **`backends/listing-service/.env`** as `ZITADEL_ISSUER_URL`.
 
 ### Step 4.2: Adding Client ID and Keys
-1. In the Newly created app change the OIDC to **Private JWT Keys**
-2. Create new key and copy the following details and distribute them as follows:
+1. In the Newly created app change the OIDC to **Private JWT Keys** 
+![ZITADEL OIDC change](docsimages/ss16.png)
+2. Create new key and download json file and copy the following details and distribute them as follows:
+![ZITADEL keys](docsimages/ss17.png)
    - Copy the **Client ID** and paste it into **`backends/bff/.env`** as `OIDC_CLIENT_ID`.
    - Copy the **Key ID** and paste it into **`backends/bff/.env`** as `OIDC_PRIVATE_KEY_ID`.
-   - Copy the **Private Key text** (including the `BEGIN` and `END` headers, formatted on a single line with `\n` escapes) and paste it into **`backends/bff/.env`** as `OIDC_PRIVATE_KEY`.
+   - Copy the **Private Key text** from the json file (including the `-----BEGIN RSA PRIVATE KEY-----` and `-----END RSA PRIVATE KEY-----` headers, formatted on a single line with `\n` escapes) and paste it into **`backends/bff/.env`** as `OIDC_PRIVATE_KEY`.
 ![ZITADEL OIDC App keys](docsimages/ss3.png)
 
 ### Step 4.3: Create a Machine User (For Backend Admin Tasks)
@@ -112,7 +114,7 @@ To allow the backend `listing-service` to interact directly with Zitadel's Manag
 6. In the modal that appears, select the Service Account you just created.
 7. Check the box for **Org Owner Viewer** to grant the necessary read-only access, then click **Add** to save.
 ![ZITADEL machine user administrator](docsimages/ss5.png)
-8. Go back to **Users** -> **Machine Users** and click on your newly created Machine User.
+8. Go back to **Users** -> **Service Accounts** and click on your newly created Machine User.
 9. Scroll down to the **Personal Access Tokens** tab and click **New**.
 10. Give it an expiration date if desired, and click Save/Generate.
 11. **Copy the generated PAT immediately!** 
@@ -215,7 +217,7 @@ make docker-backends-up
 - `make dev-profile`, `make dev-listing`, `make dev-bff`, `make dev-chat` (Run standalone)
 
 ### Running Frontends
-Start the Node.js server that orchestrates all the React Microfrontends:
+First do `npm install` in every microfrontend and then Start the Node.js server that orchestrates all the Microfrontends:
 ```bash
 make dev-frontends
 ```
