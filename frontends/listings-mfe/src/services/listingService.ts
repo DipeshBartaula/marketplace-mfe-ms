@@ -39,9 +39,9 @@ const getCookieValue = (name: string): string => {
 
 const normalizeListing = (item: ListingApiResponse): Listing => ({
   id: item.id,
-  categoryId: Number(item.category_id ?? item.category_id ?? 0),
+  categoryId: Number(item.categoryId ?? item.category_id ?? 0),
   category: getName(item.category),
-  materialId: Number(item.material_id ?? item.material_id ?? 0),
+  materialId: Number(item.materialId ?? item.material_id ?? 0),
   material: getName(item.material),
   title: item.title,
   price: Number(item.price),

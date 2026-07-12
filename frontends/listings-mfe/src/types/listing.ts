@@ -42,6 +42,8 @@ export interface Listing {
 
 export interface ListingApiResponse {
   id: string
+  categoryId?: number
+  materialId?: number
   category_id?: number
   material_id?: number
   category: string | TaxonomyOption
@@ -85,7 +87,6 @@ export interface Seller {
   since?: string
   location?: string
 }
-
 
 
 
