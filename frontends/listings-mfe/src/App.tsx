@@ -36,7 +36,7 @@ function App({ shellProps }: AppProps) {
           element={<AddEditListing shellProps={shellProps} />}
         />
 
-        <Route path="/listing/:id" element={<ListingDetails shellProps={shellProps} />} />
+        <Route path="/:id" element={<ListingDetails shellProps={shellProps} />} />
 
         <Route path="/seller/:sellerId" element={<SellerProfile shellProps={shellProps} />} />
       </Routes>

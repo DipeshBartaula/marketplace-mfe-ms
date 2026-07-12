@@ -72,7 +72,7 @@ export default function Favorites({ shellProps }: { shellProps?: ShellProps }) {
                 <div
                   className="flex flex-col md:flex-row md:items-center gap-6 flex-1"
                   onClick={() =>
-                    navigate(`/listing/${listing.id}`, { replace: true })
+                    navigate(`/${listing.id}`, { replace: true })
                   }
                 >
                   <div className="overflow-hidden rounded-3xl w-full md:w-40 h-32 bg-muted">

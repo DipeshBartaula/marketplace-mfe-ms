@@ -158,12 +158,12 @@ export default function AddEditListing({ shellProps }: { shellProps?: ShellProps
     try {
       if (isEditMode && id) {
         const updatedListing = await listingService.updateListing(id, data)
-        navigate(`/listing/${updatedListing.id}`)
+        navigate(`/${updatedListing.id}`)
         return
       }
 
       const newListing = await listingService.createListing(data)
-      navigate(`/listing/${newListing.id}`)
+      navigate(`/${newListing.id}`)
     } catch (error) {
       setPageError(error instanceof Error ? error.message : 'Failed to save listing.')
       setSubmitting(false)

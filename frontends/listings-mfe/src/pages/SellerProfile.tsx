@@ -173,7 +173,7 @@ export default function SellerProfile({
               <Card
                 key={listing.id}
                 className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all"
-                onClick={() => navigate(`/listing/${listing.id}`)}
+                onClick={() => navigate(`/${listing.id}`)}
               >
                 <div className="overflow-hidden bg-muted">
                   <img

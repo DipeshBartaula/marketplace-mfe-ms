@@ -323,7 +323,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                   className="group mb-8 border-0 rounded-md"
                 >
                   <Link
-                    to={`/listing/${product.id}`}
+                    to={`/${product.id}`}
                     className="block overflow-hidden"
                   >
                     <div

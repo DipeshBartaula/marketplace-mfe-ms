@@ -69,7 +69,7 @@ export default function MyListings({
 
   function handleView(e: React.MouseEvent, id: string) {
     e.stopPropagation();
-    navigate(`/listing/${id}`);
+    navigate(`/${id}`);
   }
 
   function handleEdit(e: React.MouseEvent, id: string) {
@@ -161,7 +161,7 @@ export default function MyListings({
               <Card
                 key={listing.id}
                 className="cursor-pointer border border-border bg-background/90 hover:border-primary/50 hover:shadow-lg transition-all"
-                onClick={() => navigate(`/listing/${listing.id}`)}
+                onClick={() => navigate(`/${listing.id}`)}
               >
                 <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:gap-6">
                   <img
