@@ -2,6 +2,12 @@
 
 This project is a modern, scalable marketplace application built using a Microfrontends (React, Vue and Svelte) architecture on the frontend and Microservices (Go & Python) on the backend. The backend services are containerized using Docker, while the frontend is orchestrated via a Node server.
 
+## Documentation
+
+- [Current architecture](docs/ARCHITECTURE-V2.md)
+- [Integration guide: adding microfrontends and backend services](docs/INTEGRATION-GUIDE.md)
+- [BFF gateway guide](docs/BFF-GATEWAY.md)
+
 ---
 
 ## 1. Prerequisites
