@@ -31,6 +31,7 @@ type SellerDetailsDTO struct {
 	FirstName *string `json:"first_name,omitempty"`
 	LastName  *string `json:"last_name,omitempty"`
 	Phone     *string `json:"phone,omitempty"`
+	AvatarURL *string `json:"avatar_url,omitempty"`
 }
 
 type ListingDTO struct {
@@ -77,6 +78,7 @@ func mapToListingDTO(lst listing.Listing) ListingDTO {
 			FirstName: lst.SellerDetails.FirstName,
 			LastName:  lst.SellerDetails.LastName,
 			Phone:     lst.SellerDetails.Phone,
+			AvatarURL: lst.SellerDetails.AvatarURL,
 		}
 	}
 
