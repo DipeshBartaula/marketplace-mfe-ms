@@ -25,7 +25,6 @@ class ZitadelClient:
             response = requests.get(url, headers=headers, timeout=5.0)
             response.raise_for_status()
             data = response.json()
-            print(f"Response from zitadel: {data}");
             
             # Extract user information from the Zitadel response
             user_data = data.get("user", {})
@@ -44,7 +43,8 @@ class ZitadelClient:
                 "email": user_data.get("human", {}).get("email", {}).get("email"),
                 "first_name": profile.get("firstName"),
                 "last_name": profile.get("lastName"),
-                "phone": user_data.get("human", {}).get("phone", {}).get("phone")
+                "phone": user_data.get("human", {}).get("phone", {}).get("phone"),
+                "avatar_url": profile.get("avatarUrl")
             }
         except Exception as e:
             logger.error(f"Failed to fetch user {user_id} from Zitadel: {str(e)}")
@@ -54,5 +54,6 @@ class ZitadelClient:
                 "email": "seeded-user@example.com",
                 "first_name": "Seeded",
                 "last_name": "User",
-                "phone": "+1234567890"
+                "phone": "+1234567890",
+                "avatar_url": None
             }
