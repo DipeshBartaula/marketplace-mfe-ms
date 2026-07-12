@@ -98,15 +98,6 @@ function registerApps() {
       },
     },
     {
-      name: 'sell-mfe',
-      entry: 'http://localhost:7002',
-      container: '#subapp-viewport',
-      activeRule: '/sell',
-      props: {
-        basePath: '/sell',
-      },
-    },
-    {
       name: 'account-mfe',
       entry: 'http://localhost:7003',
       container: '#subapp-viewport',

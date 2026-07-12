@@ -14,11 +14,6 @@ const router = createRouter({
       component: MicroAppHostView,
     },
     {
-      path: '/sell/:pathMatch(.*)*',
-      name: 'sell-mfe',
-      component: MicroAppHostView,
-    },
-    {
       path: '/account/:pathMatch(.*)*',
       name: 'account-mfe',
       component: MicroAppHostView,
