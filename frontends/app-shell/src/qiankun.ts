@@ -151,7 +151,7 @@ function registerApps() {
           chatWidgetHost.setUnreadCount(unreadCount)
         },
         navigateToListing: (listingId: string) => {
-          window.location.assign(`/listings/listing/${listingId}`)
+          window.location.assign(`/listings/${listingId}`)
         },
       },
     },
