@@ -1,6 +1,5 @@
 import { ListingPreview } from "../types/listing";
-import { requestJson } from "./listingService";
-import { normalizeAssetUrl } from "../lib/listing-utils";
+import { normalizeAssetUrl, requestJson } from "../lib/listing-utils";
 
 export const favoritesService = {
 async getAll(): Promise<ListingPreview[]> {

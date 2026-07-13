@@ -17,7 +17,7 @@ import {
   AlertDialogTrigger,
 } from "../components/ui/alert-dialog";
 
-export default function Favorites({ shellProps }: { shellProps?: ShellProps }) {
+export default function Favorites() {
   const [favorites, setFavorites] = useState<ListingPreview[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();

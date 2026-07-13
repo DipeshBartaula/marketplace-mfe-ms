@@ -1,6 +1,5 @@
 import { ListingPreview, Seller, ListingApiResponse } from "../types/listing";
-import { requestJson } from "./listingService";
-import { normalizeAssetUrl } from "../lib/listing-utils";
+import { normalizeAssetUrl, requestJson } from "../lib/listing-utils";
 
 export const sellerService = {
   async getSellerProfile(sellerId: string): Promise<Seller> {

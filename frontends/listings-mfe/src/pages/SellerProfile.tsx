@@ -4,13 +4,8 @@ import { ArrowLeft, Eye, Star } from "lucide-react";
 import { Button, Card } from "../components/ui";
 import { sellerService } from "../services/sellerService";
 import { ListingPreview, Seller } from "../types/listing";
-import { ShellProps } from "../lib/shellAuth";
 
-export default function SellerProfile({
-  shellProps,
-}: {
-  shellProps?: ShellProps;
-}) {
+export default function SellerProfile() {
   const { sellerId } = useParams();
   const [seller, setSeller] = useState<Seller | null>(null);
   const [listings, setListings] = useState<ListingPreview[]>([]);
