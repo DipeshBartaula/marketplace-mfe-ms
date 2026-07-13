@@ -108,7 +108,7 @@ def seed_data():
             location=data["loc"],
             material_id=mat_id,
             listedDate=datetime.datetime.now(datetime.timezone.utc),
-            images=[Image(url=local_img), Image(url=local_img + "?alt=1")],
+            images=[Image(url=local_img)],
             badge=data["badge"],
             badgePosition="top-left" if data["badge"] else None,
             seller=seller
