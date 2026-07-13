@@ -222,41 +222,8 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
           className="px-margin-edge max-w-container-max mx-auto py-6 md:py-8 lg:py-10 top-0 bg-surface/95 z-40 border-b border-outline-variant"
         >
           <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-4 md:gap-6">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-8 overflow-x-auto md:overflow-x-visible">
-                <div className="min-w-0">
-                  <span className="font-label-caps text-[9px] md:text-[10px] text-primary block mb-2 tracking-widest">
-                    CATEGORY
-                  </span>
-                  <div className="flex gap-4 md:gap-6 overflow-x-auto md:overflow-x-visible items-center">
-                    {categories.map((category) => (
-                      <Button
-                        key={category}
-                        variant={
-                          activeCategory === category ? "secondary" : "ghost"
-                        }
-                        size="sm"
-                        className="whitespace-nowrap rounded-full border-transparent text-label-caps uppercase tracking-[0.25em]"
-                        onClick={() => handleCategoryChange(category)}
-                      >
-                        {category}
-                      </Button>
-                    ))}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleClearFilters}
-                      className="gap-2 ml-4"
-                    >
-                      Clear filters
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,240px))]">
+            <div className="flex flex-col gap-4 md:gap-6"></div>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,200px))]">
               <div className="min-w-0">
                 <label
                   className="font-label-caps text-[9px] md:text-[10px] text-secondary-foreground block mb-2 tracking-widest"
@@ -274,6 +241,28 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                     className="px-10"
                   />
                 </div>
+              </div>
+              <div>
+                <label
+                  className="font-label-caps text-[9px] md:text-[10px] text-secondary-foreground block mb-2 tracking-widest"
+                  htmlFor="landing-category"
+                >
+                  CATEGORY
+                </label>
+                <Select
+                  id="landing-category"
+                  className="text-[11px] uppercase tracking-[0.2em]"
+                  value={activeCategory}
+                  onChange={(e) => {
+                    handleCategoryChange(e.target.value);
+                  }}
+                >
+                  {categories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </Select>
               </div>
               <div>
                 <label
@@ -297,6 +286,17 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                   <option value="$10,000+">$10,000+</option>
                 </Select>
               </div>
+              <div className="flex items-end">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleClearFilters}
+                  className="gap-2 w-full h-10"
+                >
+                  Clear filters
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           </div>
         </section>
@@ -311,7 +311,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                   Try clearing the filters or adjusting your search and price
                   range.
                 </p>
-                <Button variant="secondary" onClick={handleClearFilters}>
+                <Button variant="default" onClick={handleClearFilters}>
                   Clear filters
                 </Button>
               </div>
@@ -322,10 +322,7 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                   key={product.id}
                   className="group mb-8 border-0 rounded-md"
                 >
-                  <Link
-                    to={`/${product.id}`}
-                    className="block overflow-hidden"
-                  >
+                  <Link to={`/${product.id}`} className="block overflow-hidden">
                     <div
                       className={`aspect-square bg-surface-container${index % 4 === 0 ? "" : index % 4 === 1 ? "-high" : index % 4 === 2 ? "-low" : ""} overflow-hidden relative`}
                     >
