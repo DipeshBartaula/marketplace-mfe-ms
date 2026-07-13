@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, UploadCloud, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { RequireSignIn } from '../components/auth/RequireSignIn'
 import { Button } from '../components/ui/button'
 import { type ShellProps, useShellAuth } from '../lib/shellAuth'
@@ -158,14 +159,24 @@ export default function AddEditListing({ shellProps }: { shellProps?: ShellProps
     try {
       if (isEditMode && id) {
         const updatedListing = await listingService.updateListing(id, data)
+        toast.success(`Updated "${updatedListing.title}" successfully`, {
+          position: 'bottom-right',
+        })
         navigate(`/${updatedListing.id}`)
         return
       }
 
       const newListing = await listingService.createListing(data)
+      toast.success(`Created "${newListing.title}" successfully`, {
+        position: 'bottom-right',
+      })
       navigate(`/${newListing.id}`)
     } catch (error) {
-      setPageError(error instanceof Error ? error.message : 'Failed to save listing.')
+      const message = error instanceof Error ? error.message : 'Failed to save listing.'
+      setPageError(message)
+      toast.error(message, {
+        position: 'bottom-right',
+      })
       setSubmitting(false)
     }
   }

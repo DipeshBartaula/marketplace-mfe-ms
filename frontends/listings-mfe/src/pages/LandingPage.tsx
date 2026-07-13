@@ -180,15 +180,14 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
             <div className="gap-gutter items-end content-center">
               <div className="col-span-1 lg:col-span-8">
                 <h1 className="font-display-md font-bold text-xl md:text-3xl lg:text-4xl xl:text-5xl text-muted-foreground leading-[0.85] mb-6 md:mb-8 lg:mb-10 tracking-tight">
-                  Discover Heritage.
+                  Trade Better.
                 </h1>
                 <h1 className="font-display-md font-bold text-xl md:text-3xl lg:text-4xl xl:text-5xl text-primary leading-[0.85] mb-6 md:mb-8 lg:mb-10 tracking-tight">
-                  Train Sustainably.
+                  Live Sustainably.
                 </h1>
                 <h6 className="font-body-lg text-sm md:text-base text-foreground tracking-[0.15em]">
-                  Curated second-hand artifacts, vintage decor, and timeless
-                  pieces. 2ndMarket connects discerning collectors with
-                  sustainable treasures.
+                  Join a community where quality items find new owners across
+                  fashion, electronics, vehicles, home goods, and more.
                 </h6>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-6 lg:pr-32">
@@ -197,14 +196,14 @@ export const LandingPage = ({ shellProps }: { shellProps?: ShellProps }) => {
                   className="w-full mt-6 md:mt-8 lg:mt-10 font-label-caps text-xs tracking-[0.2em] transition-all duration-500"
                   onClick={handleStartCollecting}
                 >
-                  Start Collecting
+                  Start Exploring
                 </Button>
                 <Button
                   variant="secondary"
                   className="w-full mt-6 md:mt-8 lg:mt-10 font-label-caps text-xs tracking-[0.2em] transition-all duration-500"
                   onClick={handleBecomeSeller}
                 >
-                  Become a Seller
+                  Start Selling
                 </Button>
               </div>
             </div>

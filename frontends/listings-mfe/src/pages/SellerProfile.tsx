@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Eye } from "lucide-react";
+import { ArrowLeft, Eye, Star } from "lucide-react";
 import { Button, Card } from "../components/ui";
 import { sellerService } from "../services/sellerService";
 import { ListingPreview, Seller } from "../types/listing";
@@ -92,7 +92,7 @@ export default function SellerProfile({
           <div className="grid grid-cols-3 gap-4">
             <div className="rounded-xl bg-card/50 px-4 py-3">
               <p className="text-xl font-semibold text-foreground">
-                {seller.rating?.toFixed(1)}
+                {seller.rating?.toFixed(1)} <Star className="w-4 h-4 inline-block text-yellow-400" />
               </p>
               <p className="text-xs text-muted-foreground uppercase tracking-wide">
                 Rating
