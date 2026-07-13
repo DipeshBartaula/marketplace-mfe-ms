@@ -25,7 +25,7 @@ function App({ shellProps }: AppProps) {
         />
         <Route
           path="/favorites"
-          element={<Favorites shellProps={shellProps} />}
+          element={<Favorites />}
         />
         <Route
           path="/add"
@@ -38,7 +38,7 @@ function App({ shellProps }: AppProps) {
 
         <Route path="/:id" element={<ListingDetails shellProps={shellProps} />} />
 
-        <Route path="/seller/:sellerId" element={<SellerProfile shellProps={shellProps} />} />
+        <Route path="/seller/:sellerId" element={<SellerProfile />} />
       </Routes>
 
       <Toaster theme="light" />
