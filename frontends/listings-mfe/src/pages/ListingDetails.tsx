@@ -13,7 +13,7 @@ import { listingService } from "../services/listingService";
 import type { Listing } from "../types/listing";
 import { favoritesService } from "../services/favoritesService";
 import { toast } from "sonner";
-import { ShellProps } from "../lib/shellAuth";
+import { type ShellProps, useShellAuth } from "../lib/shellAuth";
 
 export default function ListingDetails({
   shellProps,
@@ -31,9 +31,16 @@ export default function ListingDetails({
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const [isSaved, setIsSaved] = useState(false);
+  const { authSnapshot, isAuthenticated } = useShellAuth(shellProps);
   const isSold = Boolean(listing?.deletedAt);
-
-  const isLoggedIn = shellProps?.getAuthSnapshot?.().isAuthenticated ?? false;
+  const currentUserId = authSnapshot?.userId;
+  const isOwnListing = Boolean(
+    listing &&
+      currentUserId &&
+      listing.sellerId &&
+      currentUserId === listing.sellerId,
+  );
+  const isLoggedIn = isAuthenticated;
 
   useEffect(() => {
     if (!id) {
@@ -238,10 +245,10 @@ export default function ListingDetails({
                 type="button"
                 size="lg"
                 className="w-full text-base h-12 bg-[#8C2323] hover:bg-[#701c1c] text-white border-transparent disabled:bg-muted disabled:text-muted-foreground cursor-pointer"
-                disabled={isSold}
+                disabled={isSold || isOwnListing}
                 onClick={() => {
                   if (!listing) return;
-                  if (isSold) return;
+                  if (isSold || isOwnListing) return;
                   if (!isLoggedIn) {
                     shellProps?.login?.();
                     return;
@@ -256,10 +263,10 @@ export default function ListingDetails({
                 variant={isSaved ? "destructive" : "outline"}
                 size="lg"
                 className="w-full text-base h-12 text-primary hover:text-primary hover:bg-primary/5 border-primary/20 cursor-pointer"
-                disabled={isSold}
+                disabled={isSold || isOwnListing}
                 onClick={async () => {
                   if (!listing) return;
-                  if (isSold) return;
+                  if (isSold || isOwnListing) return;
 
                   if (!isLoggedIn) {
                     shellProps?.login?.();
