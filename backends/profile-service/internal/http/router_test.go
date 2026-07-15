@@ -42,7 +42,7 @@ func baseDeps(store profile.Store) Dependencies {
 }
 
 func TestPublicEndpoints(t *testing.T) {
-	router := NewRouter(baseDeps(profile.NewMemoryStore()))
+	router := NewRouter(baseDeps(profile.NewMemoryStore(false)))
 
 	tests := []string{"/healthz", "/readyz", "/version"}
 	for _, path := range tests {
@@ -56,7 +56,7 @@ func TestPublicEndpoints(t *testing.T) {
 }
 
 func TestMeEndpointsRequireAuth(t *testing.T) {
-	router := NewRouter(baseDeps(profile.NewMemoryStore()))
+	router := NewRouter(baseDeps(profile.NewMemoryStore(false)))
 	req := httptest.NewRequest(http.MethodGet, "/me", nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -66,7 +66,7 @@ func TestMeEndpointsRequireAuth(t *testing.T) {
 }
 
 func TestGetMeAndPatchMeFlow(t *testing.T) {
-	router := NewRouter(baseDeps(profile.NewMemoryStore()))
+	router := NewRouter(baseDeps(profile.NewMemoryStore(false)))
 
 	getReq := httptest.NewRequest(http.MethodGet, "/me", nil)
 	getReq.Header.Set("Authorization", "Bearer valid")
@@ -96,7 +96,7 @@ func TestGetMeAndPatchMeFlow(t *testing.T) {
 }
 
 func TestVerifierFailureReturnsUnauthorized(t *testing.T) {
-	deps := baseDeps(profile.NewMemoryStore())
+	deps := baseDeps(profile.NewMemoryStore(false))
 	deps.TokenVerifier = fakeVerifier{err: errors.New("invalid")}
 	router := NewRouter(deps)
 
@@ -110,7 +110,7 @@ func TestVerifierFailureReturnsUnauthorized(t *testing.T) {
 }
 
 func TestPutAvatarRejectsOversizedFile(t *testing.T) {
-	deps := baseDeps(profile.NewMemoryStore())
+	deps := baseDeps(profile.NewMemoryStore(false))
 	deps.ZitadelAssets = zitadelassets.New("https://zitadel.example.com", nil)
 	deps.TokenVerifier = fakeVerifier{claims: auth.Claims{
 		Subject:     "user-123",

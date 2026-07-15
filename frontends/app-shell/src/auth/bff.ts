@@ -71,6 +71,12 @@ function toAbsoluteReturnTo(returnTo: string) {
   return `${window.location.origin}${next.startsWith('/') ? next : `/${next}`}`
 }
 
+export function normalizeAvatarPath(url?: string): string {
+  const trimmed = url?.trim() ?? ''
+  if (trimmed.length === 0) return ''
+  return trimmed.split('?')[0]
+}
+
 export async function fetchMe(): Promise<AuthMeResponse | null> {
   const response = await fetch(withBase('/api/v1/account/me'), {
     method: 'GET',

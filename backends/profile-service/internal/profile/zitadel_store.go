@@ -30,7 +30,7 @@ func (s *ZitadelStore) GetMe(ctx context.Context, claims auth.Claims) (Me, error
 		ID:    claims.Subject,
 		Email: strings.TrimSpace(claims.Email),
 	}
-	me.AvatarURL = avatarURL(s.avatarEnabled)
+	me.AvatarURL = SyntheticAvatarURL(s.avatarEnabled)
 
 	accessToken := strings.TrimSpace(claims.AccessToken)
 	if accessToken == "" || s.userClient == nil || !s.userClient.Enabled() {
@@ -81,7 +81,7 @@ func (s *ZitadelStore) UpdateMe(ctx context.Context, claims auth.Claims, req Upd
 		DisplayName: user.DisplayName,
 		Gender:      user.Gender,
 		Language:    user.Language,
-		AvatarURL:   avatarURL(s.avatarEnabled),
+		AvatarURL:   SyntheticAvatarURL(s.avatarEnabled),
 	}
 	return me, nil
 }
@@ -96,13 +96,6 @@ func applyZitadelUser(me *Me, user zitadeluser.UserProfile) {
 	me.DisplayName = firstNonEmpty(user.DisplayName, me.DisplayName)
 	me.Gender = firstNonEmpty(user.Gender, me.Gender)
 	me.Language = firstNonEmpty(user.Language, me.Language)
-}
-
-func avatarURL(enabled bool) string {
-	if !enabled {
-		return ""
-	}
-	return "/me/avatar"
 }
 
 func firstNonEmpty(values ...string) string {

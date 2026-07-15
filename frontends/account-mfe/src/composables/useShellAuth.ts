@@ -83,6 +83,12 @@ let loadedAvatarSource = ''
 let bridge: ShellAuthBridge = {}
 let unsubscribeFromShellAuth: (() => void) | null = null
 
+function normalizeAvatarPath(url?: string): string {
+  const trimmed = url?.trim() ?? ''
+  if (trimmed.length === 0) return ''
+  return trimmed.split('?')[0]
+}
+
 function revokeAvatarPreview() {
   if (avatarPreviewUrl.value?.startsWith('blob:')) {
     URL.revokeObjectURL(avatarPreviewUrl.value)
@@ -95,12 +101,14 @@ async function loadAvatarPreview(avatarUrl: string, force = false) {
     return
   }
   if (nextSource.length === 0) {
-    revokeAvatarPreview()
-    avatarPreviewUrl.value = null
-    loadedAvatarSource = ''
     return
   }
-  if (!force && nextSource === loadedAvatarSource && avatarPreviewUrl.value) {
+  if (
+    !force &&
+    normalizeAvatarPath(nextSource) === normalizeAvatarPath(loadedAvatarSource) &&
+    avatarPreviewUrl.value
+  ) {
+    loadedAvatarSource = nextSource
     return
   }
   if (!bridge.loadAvatar) {
@@ -116,9 +124,9 @@ async function loadAvatarPreview(avatarUrl: string, force = false) {
     avatarPreviewUrl.value = blobUrl
     loadedAvatarSource = nextSource
   } catch {
-    revokeAvatarPreview()
-    avatarPreviewUrl.value = null
-    loadedAvatarSource = ''
+    if (!avatarPreviewUrl.value) {
+      loadedAvatarSource = ''
+    }
   }
 }
 
@@ -133,7 +141,8 @@ function applySnapshot(snapshot: ShellAuthSnapshot | null | undefined) {
   state.nickname = snapshot?.nickname?.trim() || ''
   state.gender = snapshot?.gender?.trim() || ''
   state.language = snapshot?.language?.trim() || ''
-  state.avatarUrl = snapshot?.avatarUrl?.trim() || ''
+  const nextAvatarUrl = snapshot?.avatarUrl?.trim() || ''
+  state.avatarUrl = nextAvatarUrl
 
   form.username = state.username
   form.firstName = state.firstName
@@ -143,17 +152,12 @@ function applySnapshot(snapshot: ShellAuthSnapshot | null | undefined) {
   form.gender = state.gender
   form.language = state.language
 
-  const snapshotAvatarPreview = snapshot?.avatarPreviewUrl?.trim()
-  if (snapshotAvatarPreview) {
-    if (avatarPreviewUrl.value !== snapshotAvatarPreview) {
-      revokeAvatarPreview()
-      avatarPreviewUrl.value = snapshotAvatarPreview
-    }
-    loadedAvatarSource = state.avatarUrl
+  if (avatarPreviewUrl.value && nextAvatarUrl && normalizeAvatarPath(loadedAvatarSource) === normalizeAvatarPath(nextAvatarUrl)) {
+    loadedAvatarSource = nextAvatarUrl
     return
   }
 
-  void loadAvatarPreview(state.avatarUrl)
+  void loadAvatarPreview(nextAvatarUrl)
 }
 
 export function setShellAuthBridge(nextBridge: ShellAuthBridge) {
@@ -224,6 +228,7 @@ async function saveProfile() {
 
   state.isSaving = true
   state.error = null
+  const hadPendingAvatar = Boolean(pendingAvatarFile)
   try {
     await bridge.saveProfile(
       {
@@ -238,11 +243,10 @@ async function saveProfile() {
       pendingAvatarFile,
     )
     pendingAvatarFile = null
-    loadedAvatarSource = ''
-    await refresh()
-    if (!avatarPreviewUrl.value && state.avatarUrl) {
-      await loadAvatarPreview(state.avatarUrl)
+    if (hadPendingAvatar) {
+      loadedAvatarSource = ''
     }
+    await refresh()
   } catch (error) {
     state.error = toMessage(error)
   } finally {

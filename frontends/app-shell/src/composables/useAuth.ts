@@ -1,5 +1,5 @@
 import { computed, readonly, reactive, ref } from 'vue'
-import { fetchAvatarBlobUrl, fetchMe, getCookieValue, loginWithRedirect, logoutWithRedirect, patchMe, uploadAvatar, type AuthMeResponse, type UpdateAccountRequest } from '@/auth/bff'
+import { fetchAvatarBlobUrl, fetchMe, getCookieValue, loginWithRedirect, logoutWithRedirect, normalizeAvatarPath, patchMe, uploadAvatar, type AuthMeResponse, type UpdateAccountRequest } from '@/auth/bff'
 
 type AuthState = {
   isLoading: boolean
@@ -15,6 +15,8 @@ const state = reactive<AuthState>({
   error: null,
 })
 let initializePromise: Promise<void> | null = null
+let refreshPromise: Promise<void> | null = null
+let visibilityListenerRegistered = false
 const avatarPreviewUrl = ref<string | null>(null)
 let loadedAvatarSource = ''
 
@@ -27,12 +29,14 @@ function revokeAvatarPreview() {
 async function syncAvatarPreview(avatarUrl?: string, force = false) {
   const nextSource = avatarUrl?.trim() ?? ''
   if (nextSource.length === 0) {
-    revokeAvatarPreview()
-    avatarPreviewUrl.value = null
-    loadedAvatarSource = ''
     return
   }
-  if (!force && nextSource === loadedAvatarSource && avatarPreviewUrl.value) {
+  if (
+    !force &&
+    normalizeAvatarPath(nextSource) === normalizeAvatarPath(loadedAvatarSource) &&
+    avatarPreviewUrl.value
+  ) {
+    loadedAvatarSource = nextSource
     return
   }
 
@@ -42,19 +46,25 @@ async function syncAvatarPreview(avatarUrl?: string, force = false) {
     avatarPreviewUrl.value = blobUrl
     loadedAvatarSource = nextSource
   } catch {
-    revokeAvatarPreview()
-    avatarPreviewUrl.value = null
-    loadedAvatarSource = ''
+    if (!avatarPreviewUrl.value) {
+      loadedAvatarSource = ''
+    }
   }
 }
 
 function setUser(user: AuthMeResponse | null, options?: { awaitAvatar?: boolean }) {
   state.user = user
   state.isAuthenticated = Boolean(user?.isAuthenticated)
-  if (options?.awaitAvatar) {
-    return syncAvatarPreview(user?.avatarUrl)
+  if (!user) {
+    revokeAvatarPreview()
+    avatarPreviewUrl.value = null
+    loadedAvatarSource = ''
+    return
   }
-  void syncAvatarPreview(user?.avatarUrl)
+  if (options?.awaitAvatar) {
+    return syncAvatarPreview(user.avatarUrl)
+  }
+  void syncAvatarPreview(user.avatarUrl)
 }
 
 function currentReturnPath() {
@@ -105,30 +115,71 @@ async function logout() {
 async function saveProfile(payload: UpdateAccountRequest, avatarFile?: File | null) {
   state.error = null
   const csrf = getCookieValue('csrf')
+  const previousAvatarUrl = state.user?.avatarUrl?.trim() || ''
+
   let user = await patchMe(payload, csrf)
+  if (!avatarFile && previousAvatarUrl) {
+    if (!user.avatarUrl?.trim() || normalizeAvatarPath(user.avatarUrl) === normalizeAvatarPath(previousAvatarUrl)) {
+      user = { ...user, avatarUrl: previousAvatarUrl }
+    }
+  }
+
   if (avatarFile) {
     user = await uploadAvatar(avatarFile, csrf)
-  }
-  setUser(user)
-  if (avatarFile) {
     loadedAvatarSource = ''
+    await setUser(user, { awaitAvatar: true })
     await syncAvatarPreview(user.avatarUrl, true)
+    return user
   }
+
+  state.user = user
+  state.isAuthenticated = Boolean(user?.isAuthenticated)
   return user
 }
 
-async function refresh() {
-  state.isLoading = true
-  try {
-    const user = await fetchMe()
-    await setUser(user, { awaitAvatar: true })
-    state.error = null
-  } catch (error) {
-    state.error = toMessage(error)
-    setUser(null)
-  } finally {
-    state.isLoading = false
+async function refresh(options?: { silent?: boolean }) {
+  if (refreshPromise) return refreshPromise
+
+  refreshPromise = (async () => {
+    if (!options?.silent) {
+      state.isLoading = true
+    }
+    try {
+      const user = await fetchMe()
+      await setUser(user, { awaitAvatar: true })
+      state.error = null
+    } catch (error) {
+      if (options?.silent) {
+        return
+      }
+      state.error = toMessage(error)
+      setUser(null)
+    } finally {
+      if (!options?.silent) {
+        state.isLoading = false
+      }
+      refreshPromise = null
+    }
+  })()
+
+  return refreshPromise
+}
+
+function setupVisibilityRefresh() {
+  if (visibilityListenerRegistered || typeof document === 'undefined') {
+    return
   }
+  visibilityListenerRegistered = true
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') {
+      return
+    }
+    if (!state.isAuthenticated || initializePromise) {
+      return
+    }
+    void refresh({ silent: true })
+  })
 }
 
 const displayName = computed(() => {
@@ -146,6 +197,8 @@ const email = computed(() => state.user?.email ?? '')
 const initials = computed(() => displayName.value.trim().charAt(0).toUpperCase() || 'U')
 
 export function useAuth() {
+  setupVisibilityRefresh()
+
   return {
     state: readonly(state),
     isConfigured: true,
