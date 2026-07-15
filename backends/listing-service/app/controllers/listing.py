@@ -48,6 +48,10 @@ def read_materials(db: Session = Depends(get_db)):
 def read_my_listings(skip: int = 0, limit: int = 100, db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
     return listing_service.get_listings_by_seller(db, seller_id=user_id, skip=skip, limit=limit)
 
+@router.get("/seller/{seller_id}", response_model=List[Listing])
+def read_seller_listings(seller_id: str, skip: int = 0, limit: int = 10, db: Session = Depends(get_db)):
+    return listing_service.get_listings_by_seller(db, seller_id=seller_id, skip=skip, limit=limit)
+
 @router.get("/{listing_id}", response_model=Listing)
 def read_listing(listing_id: str, db: Session = Depends(get_db)):
     db_listing = listing_service.get_listing(db, listing_id=listing_id)

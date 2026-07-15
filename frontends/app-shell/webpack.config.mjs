@@ -91,6 +91,7 @@ export default {
   ],
   devServer: {
     host: 'localhost',
+    allowedHosts: 'all',
     port: 7000,
     historyApiFallback: {
       rewrites: [
@@ -110,7 +111,8 @@ export default {
         context: ['/api', '/auth'],
         target: appConfig.BFF_BASE_URL,
         changeOrigin: true,
-      },
+        ws: true,
+      }
     ],
   },
   watchOptions: {

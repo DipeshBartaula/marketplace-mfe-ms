@@ -83,10 +83,13 @@ export default function MyListings({
 
     try {
       await listingService.deleteListing(id);
-      setListings((prev) => prev.filter((l) => l.id !== id));
+
+      setListings((prev) =>
+        prev.map((l) => (l.id === id ? { ...l, status: "sold" } : l)),
+      );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to delete listing.",
+        err instanceof Error ? err.message : "Failed to update listing.",
       );
     } finally {
       setDeletingId(null);
@@ -162,7 +165,7 @@ export default function MyListings({
               >
                 <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:gap-6">
                   <img
-                    src={listing.images?.[0] ?? listing.seller.avatar}
+                    src={listing.images?.[0] ?? ""}
                     alt={listing.title}
                     className="h-28 w-full rounded-3xl object-cover md:h-32 md:w-40"
                   />
@@ -183,8 +186,8 @@ export default function MyListings({
                       <span
                         className={
                           listing.status === "sold"
-                            ? "inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-red-800"
-                            : "inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800"
+                            ? "inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-red-800 w-max"
+                            : "inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800 w-max"
                         }
                       >
                         {listing.status === "sold" ? "Sold" : "Available"}
@@ -195,8 +198,6 @@ export default function MyListings({
                       <span>{listing.location}</span>
                       <span>•</span>
                       <span>{listing.condition}</span>
-                      <span>•</span>
-                      <span>{listing.listedDate}</span>
                     </div>
                   </div>
 
@@ -213,43 +214,60 @@ export default function MyListings({
                       variant="secondary"
                       size="sm"
                       className="w-full justify-center"
-                      onClick={(e) => handleEdit(e, listing.id)}
+                      disabled={listing.status === "sold"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (listing.status !== "sold")
+                          handleEdit(e, listing.id);
+                      }}
                     >
-                      <Edit3 className="mr-2" /> Edit
+                      <Edit3 className="mr-2" />
+                      Edit
                     </Button>
+
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button
                           variant="destructive"
                           size="sm"
                           className="w-full justify-center"
-                          disabled={deletingId === listing.id}
+                          disabled={
+                            deletingId === listing.id ||
+                            listing.status === "sold"
+                          }
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <Trash2 className="mr-2" /> Delete
+                          <Trash2 className="mr-2" />
+                          {listing.status === "sold" ? "Sold" : "Mark as Sold"}
                         </Button>
                       </AlertDialogTrigger>
 
                       <AlertDialogContent onClick={(e) => e.stopPropagation()}>
                         <AlertDialogHeader>
                           <AlertDialogTitle>
-                            Delete this listing?
+                            {listing.status === "sold"
+                              ? "Already Sold"
+                              : "Mark this listing as Sold?"}
                           </AlertDialogTitle>
+
                           <AlertDialogDescription>
-                            This action cannot be undone. This will permanently
-                            remove your listing.
+                            {listing.status === "sold"
+                              ? "This listing is already marked as sold and cannot be deleted again."
+                              : "This action will mark your listing as sold. It will remain visible but unavailable for purchase."}
                           </AlertDialogDescription>
                         </AlertDialogHeader>
 
                         <AlertDialogFooter>
                           <AlertDialogCancel>Cancel</AlertDialogCancel>
 
-                          <AlertDialogAction
-                            className="bg-red-600 hover:bg-red-700"
-                            onClick={(e) => handleDelete(e, listing.id)}
-                          >
-                            Continue
-                          </AlertDialogAction>
+                          {listing.status !== "sold" && (
+                            <AlertDialogAction
+                              className="bg-red-600 hover:bg-red-700"
+                              onClick={(e) => handleDelete(e, listing.id)}
+                            >
+                              Mark as Sold
+                            </AlertDialogAction>
+                          )}
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
@@ -260,7 +278,12 @@ export default function MyListings({
                   <span className="font-semibold text-foreground">
                     €{listing.price}
                   </span>{" "}
-                  · Listed {listing.listedDate}
+                  · Listed{" "}
+                  {new Date(listing.listedDate).toLocaleDateString("de-DE")}{" "}
+                  {new Date(listing.listedDate).toLocaleTimeString("de-DE", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </div>
               </Card>
             ))}

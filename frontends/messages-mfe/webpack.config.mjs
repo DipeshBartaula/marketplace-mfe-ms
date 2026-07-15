@@ -1,11 +1,14 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 import HtmlWebpackPlugin from 'html-webpack-plugin'
 import CopyWebpackPlugin from 'copy-webpack-plugin'
 import svelteConfig from './svelte.config.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const require = createRequire(import.meta.url)
+const packageName = require('./package.json').name
 
 export default {
   entry: path.resolve(__dirname, 'src/main.ts'),
@@ -13,7 +16,11 @@ export default {
     path: path.resolve(__dirname, 'dist'),
     filename: 'assets/[name].[contenthash:8].js',
     chunkFilename: 'assets/[name].[contenthash:8].js',
-    publicPath: '/',
+    publicPath: 'auto',
+    library: `${packageName}-[name]`,
+    libraryTarget: 'umd',
+    chunkLoadingGlobal: `webpackJsonp_${packageName}`,
+    globalObject: 'window',
     clean: true,
   },
   resolve: {
@@ -77,10 +84,21 @@ export default {
     historyApiFallback: true,
     hot: true,
     open: false,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+    },
     static: {
       directory: path.resolve(__dirname, 'public'),
       watch: false,
     },
+    proxy: [
+      {
+        context: ['/api', '/auth'],
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        ws: true,
+      },
+    ],
   },
   watchOptions: {
     poll: 1000,

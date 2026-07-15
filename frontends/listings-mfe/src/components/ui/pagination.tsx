@@ -15,12 +15,12 @@ export function Pagination({ currentPage, pageCount, onPageChange, itemStart, it
   return (
     <div className="mt-6 flex flex-col gap-3 rounded-3xl border border-border bg-background p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-muted-foreground">
-        Showing {itemStart}–{itemEnd} of {itemTotal} listings
+        Showing {itemStart} – {itemEnd} of {itemTotal} listings
       </p>
 
       <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background p-1">
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           className="px-3"
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
@@ -34,7 +34,7 @@ export function Pagination({ currentPage, pageCount, onPageChange, itemStart, it
         </span>
 
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           className="px-3"
           onClick={() => onPageChange(Math.min(pageCount, currentPage + 1))}

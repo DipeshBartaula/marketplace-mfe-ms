@@ -23,6 +23,7 @@ type Config struct {
 	ProfileServiceBaseURL     string
 	ProfileServiceAudience    string
 	ListingServiceBaseURL     string
+	ChatServiceBaseURL        string
 	HTTPClientTimeout         time.Duration
 	SessionIdleTTL            time.Duration
 	SessionAbsoluteTTL        time.Duration
@@ -48,11 +49,12 @@ func LoadFromEnv() (Config, error) {
 		OIDCPrivateKeyID:          strings.TrimSpace(os.Getenv("OIDC_PRIVATE_KEY_ID")),
 		OIDCRedirectURL:           strings.TrimSpace(os.Getenv("OIDC_REDIRECT_URL")),
 		OIDCPostLogoutRedirectURL: strings.TrimSpace(os.Getenv("OIDC_POST_LOGOUT_REDIRECT_URL")),
-		OIDCScope:                 getOrDefault("OIDC_SCOPE", "openid profile email"),
+		OIDCScope:                 getOrDefault("OIDC_SCOPE", "openid profile email offline_access urn:zitadel:iam:org:project:id:zitadel:aud"),
 		OIDCStateSigningSecret:    strings.TrimSpace(os.Getenv("OIDC_STATE_SIGNING_SECRET")),
 		ProfileServiceBaseURL:     strings.TrimSpace(os.Getenv("PROFILE_SERVICE_BASE_URL")),
 		ProfileServiceAudience:    getOrDefault("PROFILE_SERVICE_AUDIENCE", "profile-service"),
 		ListingServiceBaseURL:     strings.TrimSpace(os.Getenv("LISTING_SERVICE_BASE_URL")),
+		ChatServiceBaseURL:        strings.TrimSpace(os.Getenv("CHAT_SERVICE_BASE_URL")),
 		Version:                   getOrDefault("APP_VERSION", "dev"),
 		RedisAddr:                 getOrDefault("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:             os.Getenv("REDIS_PASSWORD"),
@@ -79,7 +81,7 @@ func LoadFromEnv() (Config, error) {
 	}
 	cfg.SessionAbsoluteTTL = absoluteTTL
 
-	cfg.SessionCookieSecure = parseBool(getOrDefault("SESSION_COOKIE_SECURE", "true"))
+	cfg.SessionCookieSecure = parseBool(getOrDefault("SESSION_COOKIE_SECURE", "false"))
 
 	redisDBRaw := getOrDefault("REDIS_DB", "0")
 	redisDB, err := strconv.Atoi(redisDBRaw)
@@ -122,6 +124,9 @@ func (c Config) Validate() error {
 	}
 	if strings.TrimSpace(c.ListingServiceBaseURL) == "" {
 		missing = append(missing, "LISTING_SERVICE_BASE_URL")
+	}
+	if strings.TrimSpace(c.ChatServiceBaseURL) == "" {
+		missing = append(missing, "CHAT_SERVICE_BASE_URL")
 	}
 	if strings.TrimSpace(c.RedisAddr) == "" {
 		missing = append(missing, "REDIS_ADDR")

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/auth"
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/config"
 	"example.com/microfrontends-and-microservices/backends/profile-service/internal/profile"
+	"example.com/microfrontends-and-microservices/backends/profile-service/internal/zitadelassets"
 )
 
 type fakeVerifier struct {
@@ -104,5 +106,48 @@ func TestVerifierFailureReturnsUnauthorized(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+}
+
+func TestPutAvatarRejectsOversizedFile(t *testing.T) {
+	deps := baseDeps(profile.NewMemoryStore())
+	deps.ZitadelAssets = zitadelassets.New("https://zitadel.example.com", nil)
+	deps.TokenVerifier = fakeVerifier{claims: auth.Claims{
+		Subject:     "user-123",
+		AccessToken: "user-token",
+		Email:       "user@example.com",
+		RawToken:    "token-value",
+	}}
+	router := NewRouter(deps)
+
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+	part, err := writer.CreateFormFile("file", "big.jpg")
+	if err != nil {
+		t.Fatalf("CreateFormFile() error = %v", err)
+	}
+	if _, err := part.Write(make([]byte, int(zitadelassets.MaxAvatarBytes)+1)); err != nil {
+		t.Fatalf("Write() error = %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodPut, "/me/avatar", body)
+	req.Header.Set("Authorization", "Bearer valid")
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	var resp errorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp.Code != "avatar_too_large" {
+		t.Fatalf("expected code avatar_too_large, got %q", resp.Code)
 	}
 }

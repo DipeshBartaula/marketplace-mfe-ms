@@ -92,7 +92,7 @@ func (h *AuthHandler) Callback(c *gin.Context) {
 		c.Error(httpcore.NewAPIError(http.StatusUnauthorized, "invalid_identity", "failed to parse identity"))
 		return
 	}
-	identity = h.resolveIdentityWithUserInfo(c, identity, tokens.AccessToken)
+	identity, userInfo := h.resolveIdentityWithUserInfo(c, identity, tokens.AccessToken)
 
 	record, err := h.sessionManager.Create(
 		c.Request.Context(),
@@ -107,6 +107,21 @@ func (h *AuthHandler) Callback(c *gin.Context) {
 	if err != nil {
 		c.Error(httpcore.NewAPIError(http.StatusInternalServerError, "session_create_failed", "failed to create session"))
 		return
+	}
+
+	if userInfo.Subject != "" {
+		record, _ = h.sessionManager.UpdateProfile(
+			c.Request.Context(),
+			record.ID,
+			firstNonEmpty(userInfo.PreferredUsername, userInfo.Email),
+			userInfo.GivenName,
+			userInfo.FamilyName,
+			userInfo.Nickname,
+			firstNonEmpty(userInfo.Name, identity.DisplayName, userInfo.PreferredUsername),
+			userInfo.Gender,
+			userInfo.Locale,
+			firstNonEmpty(userInfo.Email, identity.Email),
+		)
 	}
 
 	httpcore.SetSessionCookies(c, record.ID, record.CSRFToken, h.cookieSecure, int(h.sessionAbsoluteTTL.Seconds()))
@@ -165,14 +180,14 @@ func (h *AuthHandler) verifyState(raw string) (string, error) {
 	return returnTo, nil
 }
 
-func (h *AuthHandler) resolveIdentityWithUserInfo(c *gin.Context, identity oidcclient.Identity, accessToken string) oidcclient.Identity {
+func (h *AuthHandler) resolveIdentityWithUserInfo(c *gin.Context, identity oidcclient.Identity, accessToken string) (oidcclient.Identity, oidcclient.UserInfo) {
 	userInfo, err := h.oidcClient.FetchUserInfo(c.Request.Context(), accessToken)
 	if err != nil {
 		h.logger.Warn("failed to fetch oidc userinfo",
 			"request_id", c.GetString("request_id"),
 			"error", err,
 		)
-		return identity
+		return identity, oidcclient.UserInfo{}
 	}
 
 	if strings.TrimSpace(identity.Email) == "" {
@@ -181,7 +196,7 @@ func (h *AuthHandler) resolveIdentityWithUserInfo(c *gin.Context, identity oidcc
 	if strings.TrimSpace(identity.DisplayName) == "" {
 		identity.DisplayName = firstNonEmpty(userInfo.Name, userInfo.PreferredUsername)
 	}
-	return identity
+	return identity, userInfo
 }
 
 func firstNonEmpty(values ...string) string {

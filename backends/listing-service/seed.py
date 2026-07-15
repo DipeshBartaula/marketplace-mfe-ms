@@ -5,8 +5,6 @@ from app.models.listing import Listing, ConditionEnum
 from app.models.category import Category
 from app.models.material import Material
 from app.models.image import Image
-from app.utils.file_utils import download_image_locally
-from app.utils.id_utils import generate_uuid as generate_id
 
 def seed_data():
     print("Connecting to database...")
@@ -19,115 +17,104 @@ def seed_data():
         db.close()
         return
 
+    print("Seeding categories...")
+    categories_data = [
+        "Electronics",
+        "Fashion & Accessories",
+        "Home & Garden",
+        "Sports & Outdoors",
+        "Vehicles",
+        "Collectibles & Art"
+    ]
+    categories = []
+    for i, name in enumerate(categories_data, 1):
+        cat = Category(id=i, name=name)
+        categories.append(cat)
+        
+    print("Seeding materials...")
+    materials_data = [
+        "Metal",
+        "Plastic / Synthetics",
+        "Wood",
+        "Fabric / Leather",
+        "Glass / Ceramic",
+        "Mixed Materials"
+    ]
+    materials = []
+    for i, name in enumerate(materials_data, 1):
+        mat = Material(id=i, name=name)
+        materials.append(mat)
+    
+    db.add_all(categories)
+    db.add_all(materials)
+    db.commit()
+
     print("Seeding listings...")
     
     seller1_zitadel_id = "123456789012345678"
     seller2_zitadel_id = "987654321098765432"
 
-    watch_image_url = "https://lh3.googleusercontent.com/aida-public/AB6AXuCVDfPZTy6TdocWAr9Po00xFEMaOeS_quxF9FdZ8_xWZN9IylywptdybpqOMHSHsOtbhGk99aI-cAG4Nc_VfE4GAiwx9pOyCNko7kA8s1pWI4KLL1XV-dfnvM1xXlNYSS2c_0Mdbl6M2NJzzx2_V5Uk2JAzm_ug2Z_chE8fvQWSrOlUXtYkcKbFRdAEt10CDY1fkpazUHZ3SXEfsBaygVFfaYrTUHHH8aS2NwSuOe9JZZoEf1werRy5SrpHdNzC2T6nws1l2zL2pUB5"
-    jewelry_image_url = "https://lh3.googleusercontent.com/aida-public/AB6AXuBlg98MskyP1SnA6cT341l3WzNDruqFaWLTxedkzY5fd717OVuqBrXp5vex-hqBWptanonME7rBrBLBoiEhiFxDxJzhabPufBjUhzr9xVZYoaoebJC2CD07PZu7I88TVcpine7Qe1sy0NaIpNDviEQsWAeowgGmd8iCvz1R46pSAbP87ajPf5H4vDjrA4QFxMmraUhG_TptD-VpEM2PocwgxEruuRYzzniktiL6TT5UIG_hfe3Bju08nACuqHaIsVrqkGVlWWDmpi6K"
-    leather_image_url = "https://lh3.googleusercontent.com/aida-public/AB6AXuCURDdKLF97JdsMN5LbkkFoScLs9Zl_0CBJYHbNYzDV2sx26j5MgCNa1n-xHLI75VUFASr7BcwIpay1FUW0weHJFKOWK8z8gFp61m0iEajsq_NN9Z4aJbSbwWZ5GvabIy9CE88HVWWd1j6A7-8ctSaDzMU_CoC_-7-z_aVhxfSbk9E4nfKoC3UsYxZAx_QbGz4M6QxhV--gHzII0XBK1lFdR0YaBgCzzOgclVH1tUUWLOZw-FqGDh-2mwZzAMW3tANrRhwJZlPSgjG9"
+    listings_data = [
+        # Electronics
+        {"title": "MacBook Pro M3", "cat": "Electronics", "mat": "Metal", "price": 1999.0, "cond": ConditionEnum.NEW, "loc": "San Jose", "desc": "Latest Apple MacBook Pro.", "img": "/static/images/seed_macbook.jpg", "badge": "New Arrival"},
+        {"title": "Sony Alpha A7 IV", "cat": "Electronics", "mat": "Mixed Materials", "price": 2499.0, "cond": ConditionEnum.EXCELLENT, "loc": "Tokyo", "desc": "Mirrorless full-frame camera.", "img": "/static/images/seed_sony_camera.jpg", "badge": "Verified"},
+        {"title": "AirPods Pro", "cat": "Electronics", "mat": "Plastic / Synthetics", "price": 199.0, "cond": ConditionEnum.NEW, "loc": "New York", "desc": "Noise-cancelling earbuds.", "img": "/static/images/seed_airpods.jpg", "badge": None},
+        {"title": "Smart TV 4K", "cat": "Electronics", "mat": "Plastic / Synthetics", "price": 799.0, "cond": ConditionEnum.GOOD, "loc": "London", "desc": "55-inch smart television.", "img": "/static/images/seed_tv.jpg", "badge": "Sale"},
+        
+        # Fashion & Accessories
+        {"title": "Rolex Submariner", "cat": "Fashion & Accessories", "mat": "Metal", "price": 11500.0, "cond": ConditionEnum.EXCELLENT, "loc": "Geneva", "desc": "Classic luxury dive watch.", "img": "/static/images/seed_rolex.jpg", "badge": "Authentic"},
+        {"title": "Cashmere Sweater", "cat": "Fashion & Accessories", "mat": "Fabric / Leather", "price": 250.0, "cond": ConditionEnum.NEW, "loc": "Milan", "desc": "100% pure cashmere.", "img": "/static/images/seed_sweater.jpg", "badge": "Cozy"},
+        {"title": "Designer Handbag", "cat": "Fashion & Accessories", "mat": "Fabric / Leather", "price": 1800.0, "cond": ConditionEnum.EXCELLENT, "loc": "Paris", "desc": "Premium leather tote.", "img": "/static/images/seed_handbag.jpg", "badge": "Vintage"},
+        {"title": "Running Shoes", "cat": "Fashion & Accessories", "mat": "Mixed Materials", "price": 120.0, "cond": ConditionEnum.NEW, "loc": "Berlin", "desc": "Lightweight athletic footwear.", "img": "/static/images/seed_running_shoes.jpg", "badge": None},
+        
+        # Home & Garden
+        {"title": "Oak Dining Table", "cat": "Home & Garden", "mat": "Wood", "price": 850.0, "cond": ConditionEnum.GOOD, "loc": "Portland", "desc": "Solid oak dining table for six.", "img": "/static/images/seed_dining_table.jpg", "badge": "Handmade"},
+        {"title": "Leather Sofa", "cat": "Home & Garden", "mat": "Fabric / Leather", "price": 1200.0, "cond": ConditionEnum.GOOD, "loc": "Chicago", "desc": "Mid-century leather couch.", "img": "/static/images/seed_sofa.jpg", "badge": "Popular"},
+        {"title": "Coffee Maker", "cat": "Home & Garden", "mat": "Mixed Materials", "price": 150.0, "cond": ConditionEnum.NEW, "loc": "Seattle", "desc": "Programmable espresso machine.", "img": "/static/images/seed_coffee_maker.jpg", "badge": None},
+        {"title": "Ceramic Vases", "cat": "Home & Garden", "mat": "Glass / Ceramic", "price": 45.0, "cond": ConditionEnum.NEW, "loc": "Brooklyn", "desc": "Set of three decorative vases.", "img": "/static/images/seed_ceramic_vases.jpg", "badge": "Local Artist"},
 
-    watch_image = download_image_locally(watch_image_url, "seed_watch.jpg")
-    jewelry_image = download_image_locally(jewelry_image_url, "seed_jewelry.jpg")
-    leather_image = download_image_locally(leather_image_url, "seed_leather.jpg")
+        # Sports & Outdoors
+        {"title": "Cervelo S5 Aero Bike", "cat": "Sports & Outdoors", "mat": "Mixed Materials", "price": 6500.0, "cond": ConditionEnum.EXCELLENT, "loc": "Amsterdam", "desc": "Carbon fiber aero road bicycle.", "img": "/static/images/seed_s5_bike.jpg", "badge": "Pro Gear"},
+        {"title": "Mountain Bike", "cat": "Sports & Outdoors", "mat": "Metal", "price": 850.0, "cond": ConditionEnum.GOOD, "loc": "Denver", "desc": "Hardtail trail bike.", "img": "/static/images/seed_mountain_bike.jpg", "badge": None},
+        {"title": "Camping Tent", "cat": "Sports & Outdoors", "mat": "Fabric / Leather", "price": 200.0, "cond": ConditionEnum.NEW, "loc": "Boulder", "desc": "4-person weatherproof tent.", "img": "/static/images/seed_camping_tent.jpg", "badge": "Outdoor"},
+        {"title": "Yoga Mat", "cat": "Sports & Outdoors", "mat": "Plastic / Synthetics", "price": 30.0, "cond": ConditionEnum.NEW, "loc": "Austin", "desc": "Non-slip exercise mat.", "img": "/static/images/seed_yoga_mat.jpg", "badge": None},
 
-    print("Seeding categories...")
-    watches_category = Category(id=1, name="WATCHES")
-    jewelry_category = Category(id=2, name="JEWELRY")
-    leather_category = Category(id=3, name="LEATHER")
-    
-    print("Seeding materials...")
-    steel_material = Material(id=1, name="STEEL / LIMITED")
-    gold_material = Material(id=2, name="18K RECYCLED GOLD")
-    calfskin_material = Material(id=3, name="FULL-GRAIN CALFSKIN")
-    vintage_material = Material(id=4, name="CIRCA 1972")
-    platinum_material = Material(id=5, name="PLATINUM / DIAMOND")
-    
-    db.add_all([
-        watches_category, jewelry_category, leather_category,
-        steel_material, gold_material, calfskin_material, vintage_material, platinum_material
-    ])
-    db.commit()
-
-    listings = [
-        Listing(
-            id="1",
-            title="Aethelgard Chrono",
-            category_id=watches_category.id,
-            description="A magnificent vintage chronograph.",
-            price=4200.0,
-            condition=ConditionEnum.EXCELLENT,
-            location="Zurich, Switzerland",
-            material_id=steel_material.id,
-            listedDate=datetime.datetime.now(datetime.timezone.utc),
-            images=[Image(url=watch_image), Image(url=watch_image + "?alt=1")],
-            badge="Certified",
-            badgePosition="top-left",
-            seller=seller1_zitadel_id
-        ),
-        Listing(
-            id="2",
-            title="Void Singlet",
-            category_id=jewelry_category.id,
-            description="Elegant minimalist necklace.",
-            price=1850.0,
-            condition=ConditionEnum.NEW,
-            location="Paris, France",
-            material_id=gold_material.id,
-            listedDate=datetime.datetime.now(datetime.timezone.utc),
-            images=[Image(url=jewelry_image), Image(url=jewelry_image + "?alt=1")],
-            badge="Seller: @VOIDX",
-            badgePosition="top-right",
-            seller=seller2_zitadel_id
-        ),
-        Listing(
-            id="3",
-            title="Monolith Brief",
-            category_id=leather_category.id,
-            description="Premium calfskin leather briefcase.",
-            price=950.0,
-            condition=ConditionEnum.GOOD,
-            location="Milan, Italy",
-            material_id=calfskin_material.id,
-            listedDate=datetime.datetime.now(datetime.timezone.utc),
-            images=[Image(url=leather_image), Image(url=leather_image + "?alt=1")],
-            badge=None,
-            badgePosition=None,
-            seller=seller1_zitadel_id
-        ),
-        Listing(
-            id="4",
-            title="Archive Ref. 9",
-            category_id=watches_category.id,
-            description="Classic vintage watch from 1972.",
-            price=2100.0,
-            condition=ConditionEnum.GOOD,
-            location="London, UK",
-            material_id=vintage_material.id,
-            listedDate=datetime.datetime.now(datetime.timezone.utc),
-            images=[Image(url=watch_image), Image(url=watch_image + "?alt=2")],
-            badge="Archive",
-            badgePosition="bottom-left",
-            seller=seller1_zitadel_id
-        ),
-        Listing(
-            id="5",
-            title="Eclipse Ring",
-            category_id=jewelry_category.id,
-            description="Beautiful platinum diamond ring.",
-            price=12500.0,
-            condition=ConditionEnum.EXCELLENT,
-            location="New York, USA",
-            material_id=platinum_material.id,
-            listedDate=datetime.datetime.now(datetime.timezone.utc),
-            images=[Image(url=jewelry_image), Image(url=jewelry_image + "?alt=2")],
-            badge="Museum Quality",
-            badgePosition="top-right",
-            seller=seller2_zitadel_id
-        )
+        # Vehicles
+        {"title": "Electric Scooter", "cat": "Vehicles", "mat": "Metal", "price": 450.0, "cond": ConditionEnum.GOOD, "loc": "San Francisco", "desc": "Commuter e-scooter, 15mph.", "img": "/static/images/seed_ev_scooter.jpg", "badge": "Eco-Friendly"},
+        {"title": "Camping Van", "cat": "Vehicles", "mat": "Metal", "price": 6500.0, "cond": ConditionEnum.GOOD, "loc": "Fulda", "desc": "Camper van for sale. Ideal for trips to the mountains.", "img": "/static/images/seed_camping_van.jpg", "badge": "Adventure Awaits"},
+        
+        # Collectibles & Art
+        {"title": "Vintage Oil Painting", "cat": "Collectibles & Art", "mat": "Mixed Materials", "price": 1200.0, "cond": ConditionEnum.GOOD, "loc": "Paris", "desc": "Original landscape painting.", "img": "/static/images/seed_oil_painting.jpg", "badge": "Original"},
+        {"title": "Classic Film Camera", "cat": "Collectibles & Art", "mat": "Metal", "price": 350.0, "cond": ConditionEnum.GOOD, "loc": "Berlin", "desc": "Vintage 35mm SLR camera.", "img": "/static/images/seed_film_camera.jpg", "badge": "Tested"},
+        {"title": "Rare Vinyl Record", "cat": "Collectibles & Art", "mat": "Plastic / Synthetics", "price": 75.0, "cond": ConditionEnum.EXCELLENT, "loc": "London", "desc": "First pressing classic rock album.", "img": "/static/images/seed_vinyl_record.jpg", "badge": "Rare"}
     ]
+
+    listings = []
     
+    for i, data in enumerate(listings_data):
+        cat_id = next(c.id for c in categories if c.name == data["cat"])
+        mat_id = next(m.id for m in materials if m.name == data["mat"])
+        seller = seller1_zitadel_id if i % 2 == 0 else seller2_zitadel_id
+        
+        local_img = data["img"]
+        
+        listing = Listing(
+            id=str(i + 1),
+            title=data["title"],
+            category_id=cat_id,
+            description=data["desc"],
+            price=data["price"],
+            condition=data["cond"],
+            location=data["loc"],
+            material_id=mat_id,
+            listedDate=datetime.datetime.now(datetime.timezone.utc),
+            images=[Image(url=local_img)],
+            badge=data["badge"],
+            badgePosition="top-left" if data["badge"] else None,
+            seller=seller
+        )
+        listings.append(listing)
+        
     db.add_all(listings)
     db.commit()
     

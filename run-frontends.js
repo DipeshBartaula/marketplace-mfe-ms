@@ -20,7 +20,6 @@ const net = require('net');
 const MFES = [
   { name: 'app-shell',     path: 'frontends/app-shell',     port: 7000, color: '\x1b[36m' }, // Cyan
   { name: 'listings-mfe',  path: 'frontends/listings-mfe',  port: 7001, color: '\x1b[32m' }, // Green
-  { name: 'sell-mfe',      path: 'frontends/sell-mfe',      port: 7002, color: '\x1b[33m' }, // Yellow
   { name: 'account-mfe',   path: 'frontends/account-mfe',   port: 7003, color: '\x1b[35m' }, // Magenta
   { name: 'messages-mfe',  path: 'frontends/messages-mfe',  port: 7005, color: '\x1b[34m' }, // Blue
 ];

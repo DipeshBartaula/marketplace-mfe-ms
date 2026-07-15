@@ -16,6 +16,8 @@ type QiankunProps = {
   basePath?: string
   getAuthSnapshot?: ShellAuthBridge['getAuthSnapshot']
   login?: ShellAuthBridge['login']
+  saveProfile?: ShellAuthBridge['saveProfile']
+  loadAvatar?: ShellAuthBridge['loadAvatar']
   subscribeToAuthChanges?: ShellAuthBridge['subscribeToAuthChanges']
 }
 
@@ -28,6 +30,8 @@ function render(props: QiankunProps = {}) {
   setShellAuthBridge({
     getAuthSnapshot: props.getAuthSnapshot,
     login: props.login,
+    saveProfile: props.saveProfile,
+    loadAvatar: props.loadAvatar,
     subscribeToAuthChanges: props.subscribeToAuthChanges,
   })
 

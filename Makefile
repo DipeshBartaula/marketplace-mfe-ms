@@ -74,9 +74,6 @@ dev-backends: check-env
 dev-frontends:
 	@node run-frontends.js
 
-dev-frontends:
-	@node run-frontends.js
-
 test-profile:
 	@cd backends/profile-service; \
 	go test ./...
@@ -102,7 +99,7 @@ test-profile-race:
 test-auth-race: test-bff-race test-profile-race
 
 docker-backends-up: check-env
-	@docker compose -f backends/docker-compose.yml up --build -d
+	@docker compose -f backends/docker-compose.yml up -d
 
 docker-backends-down:
 	@docker compose -f backends/docker-compose.yml down

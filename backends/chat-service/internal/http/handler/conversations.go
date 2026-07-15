@@ -64,3 +64,52 @@ func (h *ConversationsHandler) CreateOrGet(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(conversation)
 }
+
+func (h *ConversationsHandler) CreateOrGetSnapshot(w http.ResponseWriter, r *http.Request) {
+	buyerID, err := h.verifier.Authenticate(r)
+	if err != nil {
+		h.logger.Warn("authentication failed", "error", err)
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	var body db.ConversationCreateInput
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if body.ListingID == "" || body.SellerID == "" {
+		http.Error(w, "listing_id and seller_id are required", http.StatusBadRequest)
+		return
+	}
+
+	summary, err := h.database.CreateOrGetConversationWithSnapshot(r.Context(), buyerID, body)
+	if err != nil {
+		h.logger.Error("failed to create or get snapshot conversation", "error", err)
+		http.Error(w, "database transaction error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(summary)
+}
+
+func (h *ConversationsHandler) ListConversations(w http.ResponseWriter, r *http.Request) {
+	userID, err := h.verifier.Authenticate(r)
+	if err != nil {
+		h.logger.Warn("authentication failed", "error", err)
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	conversations, err := h.database.ListConversations(r.Context(), userID)
+	if err != nil {
+		h.logger.Error("failed to list conversations", "userID", userID, "error", err)
+		http.Error(w, "database retrieval error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(conversations)
+}

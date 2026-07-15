@@ -3,6 +3,13 @@ from datetime import datetime
 from typing import Optional, List
 from app.models.listing import ConditionEnum
 
+class SellerDetails(BaseModel):
+    id: str
+    email: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone: Optional[str] = None
+    avatar_url: Optional[str] = None
 
 class Category(BaseModel):
     id: int
@@ -62,6 +69,7 @@ class Listing(ListingBase):
     id: str
     listedDate: datetime
     seller: str
+    seller_details: Optional[SellerDetails] = None
     deleted_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 

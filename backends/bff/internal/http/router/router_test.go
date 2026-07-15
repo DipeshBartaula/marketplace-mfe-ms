@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"example.com/microfrontends-and-microservices/backends/bff/internal/auth"
+	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/listing"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/clients/profile"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/config"
 	"example.com/microfrontends-and-microservices/backends/bff/internal/oidcclient"
@@ -43,6 +45,16 @@ func (f *fakeProfileClient) UpdateMe(_ context.Context, claims auth.Claims, _ pr
 		return profile.Me{}, f.updateMeErr
 	}
 	return f.updateMeResponse, nil
+}
+
+func (f *fakeProfileClient) GetAvatar(_ context.Context, claims auth.Claims) (profile.AvatarResponse, error) {
+	f.lastClaims = claims
+	return profile.AvatarResponse{}, errors.New("not implemented")
+}
+
+func (f *fakeProfileClient) UploadAvatar(_ context.Context, claims auth.Claims, _ string, _ io.Reader) (profile.Me, error) {
+	f.lastClaims = claims
+	return profile.Me{}, errors.New("not implemented")
 }
 
 func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
@@ -88,8 +100,47 @@ func baseDeps(profileClient profile.Client, oidcServerURL string) Dependencies {
 		Config:         cfg,
 		SessionManager: sessionManager,
 		ProfileClient:  profileClient,
+		ListingClient:  &fakeListingClient{},
 		OIDCClient:     oidc,
 	}
+}
+
+type fakeListingClient struct {
+	listing.Client
+	addFavResponse    listing.Listing
+	addFavErr         error
+	getFavResponse    []listing.Listing
+	getFavErr         error
+	removeFavResponse listing.Listing
+	removeFavErr      error
+	lastClaims        auth.Claims
+	lastListingID     string
+}
+
+func (f *fakeListingClient) AddFavorite(_ context.Context, claims auth.Claims, id string) (listing.Listing, error) {
+	f.lastClaims = claims
+	f.lastListingID = id
+	if f.addFavErr != nil {
+		return listing.Listing{}, f.addFavErr
+	}
+	return f.addFavResponse, nil
+}
+
+func (f *fakeListingClient) GetFavorites(_ context.Context, claims auth.Claims) ([]listing.Listing, error) {
+	f.lastClaims = claims
+	if f.getFavErr != nil {
+		return nil, f.getFavErr
+	}
+	return f.getFavResponse, nil
+}
+
+func (f *fakeListingClient) RemoveFavorite(_ context.Context, claims auth.Claims, id string) (listing.Listing, error) {
+	f.lastClaims = claims
+	f.lastListingID = id
+	if f.removeFavErr != nil {
+		return listing.Listing{}, f.removeFavErr
+	}
+	return f.removeFavResponse, nil
 }
 
 func TestPublicEndpoints(t *testing.T) {
@@ -318,7 +369,14 @@ func TestGetMeWithValidSession(t *testing.T) {
 	oidcServer := newFakeOIDCServer(t)
 	defer oidcServer.Close()
 
-	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{ID: "user-123", Email: "user@example.com", DisplayName: "Sahaj"}}
+	fakeClient := &fakeProfileClient{getMeResponse: profile.Me{
+		ID:          "user-123",
+		Email:       "user@example.com",
+		DisplayName: "Sahaj",
+		FirstName:   "Sahaj",
+		LastName:    "Antony",
+		Nickname:    "sahaj",
+	}}
 	deps := baseDeps(fakeClient, oidcServer.URL)
 	router := NewRouter(deps)
 	sess := createTestSession(t, deps.SessionManager)
@@ -341,6 +399,15 @@ func TestGetMeWithValidSession(t *testing.T) {
 	if resp["isAuthenticated"] != true {
 		t.Fatalf("expected isAuthenticated=true, got %v", resp["isAuthenticated"])
 	}
+	if resp["firstName"] != "Sahaj" {
+		t.Fatalf("expected firstName from zitadel userinfo, got %v", resp["firstName"])
+	}
+	if resp["lastName"] != "Antony" {
+		t.Fatalf("expected lastName from zitadel userinfo, got %v", resp["lastName"])
+	}
+	if resp["nickname"] != "sahaj" {
+		t.Fatalf("expected nickname from zitadel userinfo, got %v", resp["nickname"])
+	}
 }
 
 func TestPatchRequiresCSRF(t *testing.T) {
@@ -351,7 +418,7 @@ func TestPatchRequiresCSRF(t *testing.T) {
 	router := NewRouter(deps)
 	sess := createTestSession(t, deps.SessionManager)
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"displayName":"A"}`))
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"firstName":"Akhil","lastName":"Sajan","displayName":"Akhil Sajan","username":"user@example.com","gender":"male","language":"en","nickname":"akhxl"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
 	req.AddCookie(&http.Cookie{Name: "csrf", Value: "wrong"})
@@ -372,7 +439,7 @@ func TestPatchWithCSRF(t *testing.T) {
 	router := NewRouter(deps)
 	sess := createTestSession(t, deps.SessionManager)
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"displayName":"A"}`))
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/account/me", bytes.NewBufferString(`{"firstName":"Akhil","lastName":"Sajan","displayName":"Akhil Sajan","username":"user@example.com","gender":"male","language":"en","nickname":"akhxl"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
 	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
@@ -519,7 +586,33 @@ func newFakeOIDCServer(t *testing.T) *httptest.Server {
 				"expires_in":    3600,
 				"scope":         "openid profile email",
 			})
+		case "/oidc/v1/userinfo":
+			if got := r.Header.Get("Authorization"); got != "Bearer access-token" {
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "unauthorized", "message": "missing bearer"})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sub":                "user-123",
+				"email":              "user@example.com",
+				"name":               "Sahaj Profile",
+				"given_name":         "Sahaj",
+				"family_name":        "Antony",
+				"nickname":           "sahaj",
+				"gender":             "male",
+				"locale":             "en",
+				"preferred_username": "sahaj@example.com",
+			})
 		default:
+			if r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/v2/users/") {
+				if got := r.Header.Get("Authorization"); got != "Bearer test-pat" {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+				_ = json.NewEncoder(w).Encode(map[string]any{})
+				return
+			}
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
@@ -641,5 +734,93 @@ func TestProfileClientUnhandledErrorMappedTo500(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", rec.Code)
+	}
+}
+
+func TestGetFavoritesSuccess(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	fakeListings := []listing.Listing{
+		{ID: "listing-123", Title: "Test Item", Price: 42.0},
+	}
+	fakeListingCl := &fakeListingClient{getFavResponse: fakeListings}
+	
+	deps := baseDeps(&fakeProfileClient{}, oidcServer.URL)
+	deps.ListingClient = fakeListingCl
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/favorites/", nil)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	
+	var resp []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(resp) != 1 || resp[0]["id"] != "listing-123" {
+		t.Fatalf("expected 1 listing with id listing-123, got %v", resp)
+	}
+}
+
+func TestAddFavoriteSuccess(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	fakeListingCl := &fakeListingClient{
+		addFavResponse: listing.Listing{ID: "listing-123", Title: "Test Item"},
+	}
+	
+	deps := baseDeps(&fakeProfileClient{}, oidcServer.URL)
+	deps.ListingClient = fakeListingCl
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/favorites/listing-123", nil)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	req.AddCookie(&http.Cookie{Name: "csrf", Value: sess.CSRFToken})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if fakeListingCl.lastListingID != "listing-123" {
+		t.Fatalf("expected listing ID listing-123, got %s", fakeListingCl.lastListingID)
+	}
+}
+
+func TestRemoveFavoriteSuccess(t *testing.T) {
+	oidcServer := newFakeOIDCServer(t)
+	defer oidcServer.Close()
+
+	fakeListingCl := &fakeListingClient{
+		removeFavResponse: listing.Listing{ID: "listing-123", Title: "Test Item"},
+	}
+	
+	deps := baseDeps(&fakeProfileClient{}, oidcServer.URL)
+	deps.ListingClient = fakeListingCl
+	router := NewRouter(deps)
+	sess := createTestSession(t, deps.SessionManager)
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/favorites/listing-123", nil)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	req.AddCookie(&http.Cookie{Name: "__Host-sid", Value: sess.ID})
+	req.AddCookie(&http.Cookie{Name: "csrf", Value: sess.CSRFToken})
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if fakeListingCl.lastListingID != "listing-123" {
+		t.Fatalf("expected listing ID listing-123, got %s", fakeListingCl.lastListingID)
 	}
 }

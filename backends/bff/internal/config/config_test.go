@@ -15,6 +15,8 @@ func TestLoadFromEnvSuccess(t *testing.T) {
 	t.Setenv("OIDC_POST_LOGOUT_REDIRECT_URL", "http://localhost:7000/")
 	t.Setenv("OIDC_STATE_SIGNING_SECRET", "oidc-state-secret")
 	t.Setenv("PROFILE_SERVICE_BASE_URL", "http://localhost:9090")
+	t.Setenv("LISTING_SERVICE_BASE_URL", "http://localhost:8000")
+	t.Setenv("CHAT_SERVICE_BASE_URL", "http://localhost:8082")
 	t.Setenv("INTERNAL_JWT_SECRET", "internal-secret")
 	t.Setenv("PORT", "8090")
 	t.Setenv("HTTP_CLIENT_TIMEOUT", "3s")
@@ -81,6 +83,8 @@ func TestLoadFromEnvInvalidDuration(t *testing.T) {
 	t.Setenv("OIDC_POST_LOGOUT_REDIRECT_URL", "http://localhost:7000/")
 	t.Setenv("OIDC_STATE_SIGNING_SECRET", "oidc-state-secret")
 	t.Setenv("PROFILE_SERVICE_BASE_URL", "http://localhost:9090")
+	t.Setenv("LISTING_SERVICE_BASE_URL", "http://localhost:8000")
+	t.Setenv("CHAT_SERVICE_BASE_URL", "http://localhost:8082")
 	t.Setenv("INTERNAL_JWT_SECRET", "internal-secret")
 	t.Setenv("HTTP_CLIENT_TIMEOUT", "invalid")
 
@@ -105,6 +109,8 @@ func clearRelevantEnv(t *testing.T) {
 		"OIDC_SCOPE",
 		"PROFILE_SERVICE_BASE_URL",
 		"PROFILE_SERVICE_AUDIENCE",
+		"LISTING_SERVICE_BASE_URL",
+		"CHAT_SERVICE_BASE_URL",
 		"PORT",
 		"HTTP_CLIENT_TIMEOUT",
 		"SESSION_IDLE_TTL",
@@ -134,6 +140,8 @@ func TestLoadFromEnvPrivateKeyJWTRequiresPrivateKeyConfig(t *testing.T) {
 	t.Setenv("OIDC_POST_LOGOUT_REDIRECT_URL", "http://localhost:7000/")
 	t.Setenv("OIDC_STATE_SIGNING_SECRET", "oidc-state-secret")
 	t.Setenv("PROFILE_SERVICE_BASE_URL", "http://localhost:9090")
+	t.Setenv("LISTING_SERVICE_BASE_URL", "http://localhost:8000")
+	t.Setenv("CHAT_SERVICE_BASE_URL", "http://localhost:8082")
 	t.Setenv("INTERNAL_JWT_SECRET", "internal-secret")
 
 	_, err := LoadFromEnv()
@@ -152,6 +160,8 @@ func TestLoadFromEnvPrivateKeyJWTSuccess(t *testing.T) {
 	t.Setenv("OIDC_POST_LOGOUT_REDIRECT_URL", "http://localhost:7000/")
 	t.Setenv("OIDC_STATE_SIGNING_SECRET", "oidc-state-secret")
 	t.Setenv("PROFILE_SERVICE_BASE_URL", "http://localhost:9090")
+	t.Setenv("LISTING_SERVICE_BASE_URL", "http://localhost:8000")
+	t.Setenv("CHAT_SERVICE_BASE_URL", "http://localhost:8082")
 	t.Setenv("INTERNAL_JWT_SECRET", "internal-secret")
 
 	cfg, err := LoadFromEnv()
@@ -175,6 +185,8 @@ func TestLoadFromEnvInvalidTokenAuthMethod(t *testing.T) {
 	t.Setenv("OIDC_POST_LOGOUT_REDIRECT_URL", "http://localhost:7000/")
 	t.Setenv("OIDC_STATE_SIGNING_SECRET", "oidc-state-secret")
 	t.Setenv("PROFILE_SERVICE_BASE_URL", "http://localhost:9090")
+	t.Setenv("LISTING_SERVICE_BASE_URL", "http://localhost:8000")
+	t.Setenv("CHAT_SERVICE_BASE_URL", "http://localhost:8082")
 	t.Setenv("INTERNAL_JWT_SECRET", "internal-secret")
 
 	_, err := LoadFromEnv()
@@ -191,6 +203,8 @@ func TestLoadFromEnvClientSecretPostRequiresSecret(t *testing.T) {
 	t.Setenv("OIDC_POST_LOGOUT_REDIRECT_URL", "http://localhost:7000/")
 	t.Setenv("OIDC_STATE_SIGNING_SECRET", "oidc-state-secret")
 	t.Setenv("PROFILE_SERVICE_BASE_URL", "http://localhost:9090")
+	t.Setenv("LISTING_SERVICE_BASE_URL", "http://localhost:8000")
+	t.Setenv("CHAT_SERVICE_BASE_URL", "http://localhost:8082")
 	t.Setenv("INTERNAL_JWT_SECRET", "internal-secret")
 
 	_, err := LoadFromEnv()

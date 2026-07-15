@@ -48,7 +48,7 @@ func NewClient(hub *Hub, conn *websocket.Conn, userID string, conversationID str
 
 func (c *Client) ReadPump(database *db.Database) {
 	defer func() {
-		c.hub.unregister <- c
+		c.hub.Unregister(c)
 		_ = c.conn.Close()
 	}()
 
@@ -89,11 +89,19 @@ func (c *Client) ReadPump(database *db.Database) {
 			continue
 		}
 
+		conversation, err := database.GetConversation(context.Background(), c.conversationID)
+		if err != nil {
+			c.logger.Error("failed to load conversation after message", "error", err)
+		}
+
 		c.logger.Info("received client websocket message", "userID", c.userID, "roomID", c.conversationID)
 
 		c.hub.broadcast <- BroadcastMessage{
 			ConversationID: c.conversationID,
 			Message:        dbMsg,
+		}
+		if err == nil {
+			NotifyUsersAboutMessage(c.hub, database, conversation, dbMsg, c.logger)
 		}
 	}
 }
