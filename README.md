@@ -10,7 +10,7 @@ This project is a modern, scalable marketplace application built using a Microfr
 
 ---
 
-## 1. Prerequisites
+## 1. Prerequisites if running locally but if for demo we will have docker so you can skip this.
 
 Before starting, ensure you have the following installed on your machine:
 - **Go 1.26+** (for Profile, Chat, and BFF services)
@@ -25,7 +25,7 @@ Before starting, ensure you have the following installed on your machine:
 
 First, clone the codebase and enter the root directory:
 ```bash
-git clone <your-repository-url>
+git clone git@git-ce.rwth-aachen.de:sahaj-bikram.malla/microfrontends-and-microservices.git
 cd microfrontends-and-microservices
 ```
 
@@ -46,6 +46,11 @@ cp backends/listing-service/.env.example backends/listing-service/.env
 ```
 
 Now you have four empty `.env` files that need to be populated. The rest of this guide will explain exactly what values to generate and which `.env` files to paste them into.
+
+# Step 3.1.1: 
+Use the existing demo keys if you want to skip the setup of Zitadel but if you want to setup Zitadel then continue from 3.2.
+If you want to use the demo keys provided in .env.example then you can skip the steps below and directly go to step 6. 
+
 
 ### Step 3.2: Generate Internal Security Secrets
 You need to generate two distinct, strong random secrets for internal security. Run this command twice in your terminal to generate two different 48-character strings:
