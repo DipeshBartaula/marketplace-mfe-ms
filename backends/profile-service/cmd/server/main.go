@@ -52,7 +52,7 @@ func main() {
 		store = profile.NewZitadelStore(userClient, assetsClient.Enabled())
 	} else {
 		logger.Warn("OIDC_ISSUER_URL not configured; using in-memory profile store")
-		store = profile.NewMemoryStore()
+		store = profile.NewMemoryStore(assetsClient.Enabled())
 	}
 
 	router := httpserver.NewRouter(httpserver.Dependencies{

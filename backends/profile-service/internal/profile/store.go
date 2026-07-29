@@ -44,12 +44,16 @@ var (
 )
 
 type MemoryStore struct {
-	mu    sync.RWMutex
-	items map[string]Me
+	mu            sync.RWMutex
+	items         map[string]Me
+	avatarEnabled bool
 }
 
-func NewMemoryStore() *MemoryStore {
-	return &MemoryStore{items: make(map[string]Me)}
+func NewMemoryStore(avatarEnabled bool) *MemoryStore {
+	return &MemoryStore{
+		items:         make(map[string]Me),
+		avatarEnabled: avatarEnabled,
+	}
 }
 
 func (s *MemoryStore) GetMe(_ context.Context, claims auth.Claims) (Me, error) {
@@ -69,6 +73,7 @@ func (s *MemoryStore) GetMe(_ context.Context, claims auth.Claims) (Me, error) {
 		me.Email = claims.Email
 		s.items[claims.Subject] = me
 	}
+	me.AvatarURL = SyntheticAvatarURL(s.avatarEnabled)
 	return me, nil
 }
 
@@ -90,8 +95,16 @@ func (s *MemoryStore) UpdateMe(_ context.Context, claims auth.Claims, req Update
 		me.Email = claims.Email
 	}
 
+	me.AvatarURL = SyntheticAvatarURL(s.avatarEnabled)
 	s.items[claims.Subject] = me
 	return me, nil
+}
+
+func SyntheticAvatarURL(enabled bool) string {
+	if !enabled {
+		return ""
+	}
+	return "/me/avatar"
 }
 
 func applyUpdate(me *Me, req UpdateMeRequest) {
